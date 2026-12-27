@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { db, ucOrdersTable, ucProductsTable, type UcOrder, type UcProduct } from "@workspace/db";
+import {
+  db,
+  ucOrdersTable,
+  ucPlayerProfilesTable,
+  ucProductsTable,
+  type UcOrder,
+  type UcProduct,
+} from "@workspace/db";
 import type { TelegramUser } from "./telegramAuth";
 import { getDisplayName } from "./telegramAuth";
 
@@ -42,6 +49,25 @@ export async function getProfile(telegramId: string) {
     .from(ucOrdersTable)
     .where(and(eq(ucOrdersTable.telegramId, telegramId), eq(ucOrdersTable.status, "paid")));
   return summary ?? { totalUc: 0, totalSpentRub: 0, paidOrderCount: 0 };
+}
+
+export async function getSavedPlayerId(telegramId: string): Promise<string | null> {
+  const [profile] = await db
+    .select({ savedPlayerId: ucPlayerProfilesTable.savedPlayerId })
+    .from(ucPlayerProfilesTable)
+    .where(eq(ucPlayerProfilesTable.telegramId, telegramId))
+    .limit(1);
+  return profile?.savedPlayerId ?? null;
+}
+
+export async function savePlayerId(telegramId: string, playerId: string): Promise<void> {
+  await db
+    .insert(ucPlayerProfilesTable)
+    .values({ telegramId, savedPlayerId: playerId })
+    .onConflictDoUpdate({
+      target: ucPlayerProfilesTable.telegramId,
+      set: { savedPlayerId: playerId, updatedAt: new Date() },
+    });
 }
 
 export async function getUserOrders(telegramId: string): Promise<UcOrder[]> {

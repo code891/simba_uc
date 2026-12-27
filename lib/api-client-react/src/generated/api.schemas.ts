@@ -28,6 +28,8 @@ export interface UcProfile {
   username: string | null;
   /** @nullable */
   photoUrl: string | null;
+  /** @nullable */
+  savedPlayerId: string | null;
   totalUc: number;
   totalSpentRub: number;
   paidOrderCount: number;

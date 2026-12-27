@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Check, CircleHelp, Copy, Gem, RefreshCw } from 'lucide-react';
@@ -16,6 +16,7 @@ import {
   getGetUcProfileQueryKey,
   getListUcOrdersQueryKey,
   useCreateUcOrder,
+  useGetUcProfile,
   useLookupUcPlayer,
   useListUcProducts,
   type UcPlayerLookupResult,
@@ -95,6 +96,9 @@ function ProductCard({
 export default function HomePage({ previewMode = false }: { previewMode?: boolean }) {
   const queryClient = useQueryClient();
   const productsQuery = useListUcProducts();
+  const profileQuery = useGetUcProfile({
+    query: { enabled: !previewMode, queryKey: getGetUcProfileQueryKey() },
+  });
   const createOrder = useCreateUcOrder();
   const playerLookup = useLookupUcPlayer();
   const products = [...(productsQuery.data ?? [])]
@@ -110,6 +114,12 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
   const [lookupResult, setLookupResult] = useState<UcPlayerLookupResult | null>(null);
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string; managerLink?: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    const savedPlayerId = profileQuery.data?.savedPlayerId;
+    if (savedPlayerId && !form.getValues('playerId')) {
+      form.setValue('playerId', savedPlayerId);
+    }
+  }, [form, profileQuery.data?.savedPlayerId]);
   const selected = products.find((product) => product.id === selectedId);
   const validPlayerId = /^\d{6,15}$/.test(playerId.trim());
   const lookupMatchesCurrentId = lookupResult?.playerId === playerId.trim();

@@ -39,6 +39,7 @@ export const GetUcProfileResponse = zod.object({
   "displayName": zod.string(),
   "username": zod.string().nullable(),
   "photoUrl": zod.string().nullable(),
+  "savedPlayerId": zod.string().nullable(),
   "totalUc": zod.int(),
   "totalSpentRub": zod.int(),
   "paidOrderCount": zod.int()

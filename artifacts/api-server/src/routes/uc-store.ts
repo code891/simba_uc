@@ -37,9 +37,11 @@ import {
   getAdminSummary,
   getAllProducts,
   getProfile,
+  getSavedPlayerId,
   getUserOrders,
   makeManagerLink,
   markOrderPaid,
+  savePlayerId,
   serializeOrder,
   serializeProduct,
   updateProduct,
@@ -108,12 +110,16 @@ router.get("/uc/profile", requireTelegramUser, async (req, res): Promise<void> =
     res.status(401).json({ error: "Telegram user is required" });
     return;
   }
-  const totals = await getProfile(user.id);
+  const [totals, savedPlayerId] = await Promise.all([
+    getProfile(user.id),
+    getSavedPlayerId(user.id),
+  ]);
   const data = {
     telegramId: user.id,
     displayName: [user.firstName, user.lastName].filter(Boolean).join(" "),
     username: user.username ?? null,
     photoUrl: user.photoUrl ?? null,
+    savedPlayerId,
     totalUc: Number(totals.totalUc),
     totalSpentRub: Number(totals.totalSpentRub),
     paidOrderCount: Number(totals.paidOrderCount),
@@ -145,6 +151,7 @@ router.post("/uc/player-lookup", requireTelegramUser, async (req, res): Promise<
 
   try {
     const nickname = await lookupPubgMobileNickname(parsed.data.playerId);
+    await savePlayerId(user.id, parsed.data.playerId);
     const result = createPlayerVerification(user.id, parsed.data.playerId, nickname);
     res.json(LookupUcPlayerResponse.parse(result));
   } catch (error) {

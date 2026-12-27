@@ -303,13 +303,15 @@ components:
           type: [string, "null"]
         photoUrl:
           type: [string, "null"]
+        savedPlayerId:
+          type: [string, "null"]
         totalUc:
           type: integer
         totalSpentRub:
           type: integer
         paidOrderCount:
           type: integer
-      required: [telegramId, displayName, username, photoUrl, totalUc, totalSpentRub, paidOrderCount]
+      required: [telegramId, displayName, username, photoUrl, savedPlayerId, totalUc, totalSpentRub, paidOrderCount]
     UcOrder:
       type: object
       properties:

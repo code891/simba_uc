@@ -28,5 +28,12 @@ export const ucOrdersTable = pgTable("uc_orders", {
   paidAt: timestamp("paid_at", { withTimezone: true }),
 });
 
+export const ucPlayerProfilesTable = pgTable("uc_player_profiles", {
+  telegramId: text("telegram_id").primaryKey(),
+  savedPlayerId: text("saved_player_id").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type UcProduct = typeof ucProductsTable.$inferSelect;
 export type UcOrder = typeof ucOrdersTable.$inferSelect;
+export type UcPlayerProfile = typeof ucPlayerProfilesTable.$inferSelect;
