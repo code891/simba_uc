@@ -45,6 +45,7 @@ Telegram shop SIMBA UC for PUBG Mobile with a Russian-ruble catalog, customer pr
 
 - Customers verify a PUBG Mobile player ID through Rantey, confirm the returned nickname, contact `@ahonya` with a prefilled order and 15-minute payment deadline, and view order history with a countdown.
 - The latest successfully verified PUBG Mobile ID is saved per Telegram account and prefilled on the next Mini App visit; nickname verification and the ownership checkbox must be completed again.
+- One cart checkout creates one order for a single PUBG player ID; the cart supports multiple packages, quantities, and mixed products, with prices snapshotted at checkout.
 - The administrator can edit prices, descriptions, photos, and visibility, review pending orders, mark payments confirmed, or cancel orders.
 - Catalog prices are editable in the Mini App admin panel; the 60 UC package price is also configurable there.
 - Cosmetic levels use lifetime paid UC: level 2 starts at 100 UC, level 3 at 600 UC, then each next level adds 1,000 UC through level 67 at 64,600 UC.

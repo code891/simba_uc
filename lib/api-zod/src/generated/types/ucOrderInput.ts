@@ -5,9 +5,14 @@
  * Telegram UC store API
  * OpenAPI spec version: 0.1.0
  */
+import type { UcOrderItemInput } from './ucOrderItemInput';
 
 export interface UcOrderInput {
-  productId: string;
+  /**
+     * @minItems 1
+     * @maxItems 20
+     */
+  items: UcOrderItemInput[];
   /**
      * @minLength 3
      * @maxLength 32

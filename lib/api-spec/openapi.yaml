@@ -331,6 +331,10 @@ components:
           type: integer
         priceRub:
           type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/UcOrderItem"
         status:
           type: string
           enum: [pending, paid, cancelled]
@@ -343,19 +347,47 @@ components:
         paidAt:
           type: [string, "null"]
           format: date-time
-      required: [id, telegramId, displayName, username, playerId, productId, ucAmount, priceRub, status, createdAt, paidAt, expiresAt]
-    UcOrderInput:
+      required: [id, telegramId, displayName, username, playerId, productId, ucAmount, priceRub, items, status, createdAt, paidAt, expiresAt]
+    UcOrderItem:
       type: object
       properties:
         productId:
           type: string
+        ucAmount:
+          type: integer
+        priceRub:
+          type: integer
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 99
+      required: [productId, ucAmount, priceRub, quantity]
+    UcOrderItemInput:
+      type: object
+      properties:
+        productId:
+          type: string
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 99
+      required: [productId, quantity]
+    UcOrderInput:
+      type: object
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/UcOrderItemInput"
         playerId:
           type: string
           minLength: 3
           maxLength: 32
         verificationToken:
           type: string
-      required: [productId, playerId, verificationToken]
+      required: [items, playerId, verificationToken]
     UcPlayerLookupInput:
       type: object
       properties:

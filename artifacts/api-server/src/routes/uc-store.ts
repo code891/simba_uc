@@ -184,9 +184,13 @@ router.post("/uc/orders", requireTelegramUser, async (req, res): Promise<void> =
     return;
   }
 
-  const created = await createPendingOrder(user, parsed.data.productId, parsed.data.playerId);
+  if (new Set(parsed.data.items.map((item) => item.productId)).size !== parsed.data.items.length) {
+    res.status(400).json({ error: "Каждый товар должен быть указан в корзине один раз с нужным количеством." });
+    return;
+  }
+  const created = await createPendingOrder(user, parsed.data.items, parsed.data.playerId);
   if (!created) {
-    res.status(400).json({ error: "The product is unavailable or its price is not set" });
+    res.status(400).json({ error: "Один из товаров недоступен, цена не указана или сумма заказа превышает допустимый предел." });
     return;
   }
   void notifyAdminOrder(created.order);

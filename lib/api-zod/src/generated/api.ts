@@ -70,6 +70,11 @@ export const LookupUcPlayerResponse = zod.object({
 /**
  * @summary List the authenticated user's order history
  */
+export const listUcOrdersResponseItemsItemQuantityMin = 1;
+export const listUcOrdersResponseItemsItemQuantityMax = 99;
+
+
+
 export const ListUcOrdersResponseItem = zod.object({
   "id": zod.string(),
   "telegramId": zod.string(),
@@ -79,6 +84,12 @@ export const ListUcOrdersResponseItem = zod.object({
   "productId": zod.string(),
   "ucAmount": zod.int(),
   "priceRub": zod.int(),
+  "items": zod.array(zod.object({
+  "productId": zod.string(),
+  "ucAmount": zod.int(),
+  "priceRub": zod.int(),
+  "quantity": zod.int().min(listUcOrdersResponseItemsItemQuantityMin).max(listUcOrdersResponseItemsItemQuantityMax)
+})),
   "status": zod.enum(['pending', 'paid', 'cancelled']),
   "expiresAt": zod.coerce.date(),
   "createdAt": zod.coerce.date(),
@@ -90,16 +101,30 @@ export const ListUcOrdersResponse = zod.array(ListUcOrdersResponseItem)
 /**
  * @summary Create a pending order and prepare a manager chat link
  */
+export const createUcOrderBodyItemsItemQuantityMin = 1;
+export const createUcOrderBodyItemsItemQuantityMax = 99;
+
+export const createUcOrderBodyItemsMin = 1;
+export const createUcOrderBodyItemsMax = 20;
+
 export const createUcOrderBodyPlayerIdMin = 3;
 export const createUcOrderBodyPlayerIdMax = 32;
 
 
 
 export const CreateUcOrderBody = zod.object({
+  "items": zod.array(zod.object({
   "productId": zod.string(),
+  "quantity": zod.int().min(createUcOrderBodyItemsItemQuantityMin).max(createUcOrderBodyItemsItemQuantityMax)
+})).min(createUcOrderBodyItemsMin).max(createUcOrderBodyItemsMax),
   "playerId": zod.string().min(createUcOrderBodyPlayerIdMin).max(createUcOrderBodyPlayerIdMax),
   "verificationToken": zod.string()
 })
+
+export const createUcOrderResponseOrderItemsItemQuantityMin = 1;
+export const createUcOrderResponseOrderItemsItemQuantityMax = 99;
+
+
 
 export const CreateUcOrderResponse = zod.object({
   "order": zod.object({
@@ -111,6 +136,12 @@ export const CreateUcOrderResponse = zod.object({
   "productId": zod.string(),
   "ucAmount": zod.int(),
   "priceRub": zod.int(),
+  "items": zod.array(zod.object({
+  "productId": zod.string(),
+  "ucAmount": zod.int(),
+  "priceRub": zod.int(),
+  "quantity": zod.int().min(createUcOrderResponseOrderItemsItemQuantityMin).max(createUcOrderResponseOrderItemsItemQuantityMax)
+})),
   "status": zod.enum(['pending', 'paid', 'cancelled']),
   "expiresAt": zod.coerce.date(),
   "createdAt": zod.coerce.date(),
@@ -138,6 +169,11 @@ export const ListUcAdminOrdersQueryParams = zod.object({
   "status": zod.enum(['pending', 'paid', 'cancelled']).optional()
 })
 
+export const listUcAdminOrdersResponseItemsItemQuantityMin = 1;
+export const listUcAdminOrdersResponseItemsItemQuantityMax = 99;
+
+
+
 export const ListUcAdminOrdersResponseItem = zod.object({
   "id": zod.string(),
   "telegramId": zod.string(),
@@ -147,6 +183,12 @@ export const ListUcAdminOrdersResponseItem = zod.object({
   "productId": zod.string(),
   "ucAmount": zod.int(),
   "priceRub": zod.int(),
+  "items": zod.array(zod.object({
+  "productId": zod.string(),
+  "ucAmount": zod.int(),
+  "priceRub": zod.int(),
+  "quantity": zod.int().min(listUcAdminOrdersResponseItemsItemQuantityMin).max(listUcAdminOrdersResponseItemsItemQuantityMax)
+})),
   "status": zod.enum(['pending', 'paid', 'cancelled']),
   "expiresAt": zod.coerce.date(),
   "createdAt": zod.coerce.date(),
@@ -177,6 +219,11 @@ export const MarkUcOrderPaidParams = zod.object({
   "id": zod.coerce.string()
 })
 
+export const markUcOrderPaidResponseItemsItemQuantityMin = 1;
+export const markUcOrderPaidResponseItemsItemQuantityMax = 99;
+
+
+
 export const MarkUcOrderPaidResponse = zod.object({
   "id": zod.string(),
   "telegramId": zod.string(),
@@ -186,6 +233,12 @@ export const MarkUcOrderPaidResponse = zod.object({
   "productId": zod.string(),
   "ucAmount": zod.int(),
   "priceRub": zod.int(),
+  "items": zod.array(zod.object({
+  "productId": zod.string(),
+  "ucAmount": zod.int(),
+  "priceRub": zod.int(),
+  "quantity": zod.int().min(markUcOrderPaidResponseItemsItemQuantityMin).max(markUcOrderPaidResponseItemsItemQuantityMax)
+})),
   "status": zod.enum(['pending', 'paid', 'cancelled']),
   "expiresAt": zod.coerce.date(),
   "createdAt": zod.coerce.date(),
@@ -200,6 +253,11 @@ export const CancelUcOrderParams = zod.object({
   "id": zod.coerce.string()
 })
 
+export const cancelUcOrderResponseItemsItemQuantityMin = 1;
+export const cancelUcOrderResponseItemsItemQuantityMax = 99;
+
+
+
 export const CancelUcOrderResponse = zod.object({
   "id": zod.string(),
   "telegramId": zod.string(),
@@ -209,6 +267,12 @@ export const CancelUcOrderResponse = zod.object({
   "productId": zod.string(),
   "ucAmount": zod.int(),
   "priceRub": zod.int(),
+  "items": zod.array(zod.object({
+  "productId": zod.string(),
+  "ucAmount": zod.int(),
+  "priceRub": zod.int(),
+  "quantity": zod.int().min(cancelUcOrderResponseItemsItemQuantityMin).max(cancelUcOrderResponseItemsItemQuantityMax)
+})),
   "status": zod.enum(['pending', 'paid', 'cancelled']),
   "expiresAt": zod.coerce.date(),
   "createdAt": zod.coerce.date(),

@@ -13,6 +13,8 @@ export * from './ucAdminSummary';
 export * from './ucOrder';
 export * from './ucOrderCreated';
 export * from './ucOrderInput';
+export * from './ucOrderItem';
+export * from './ucOrderItemInput';
 export * from './ucOrderStatus';
 export * from './ucPlayerLookupInput';
 export * from './ucPlayerLookupResult';

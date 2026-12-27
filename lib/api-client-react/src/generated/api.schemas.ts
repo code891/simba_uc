@@ -44,6 +44,17 @@ export const UcOrderStatus = {
   cancelled: 'cancelled',
 } as const;
 
+export interface UcOrderItem {
+  productId: string;
+  ucAmount: number;
+  priceRub: number;
+  /**
+     * @minimum 1
+     * @maximum 99
+     */
+  quantity: number;
+}
+
 export interface UcOrder {
   id: string;
   telegramId: string;
@@ -54,6 +65,7 @@ export interface UcOrder {
   productId: string;
   ucAmount: number;
   priceRub: number;
+  items: UcOrderItem[];
   status: UcOrderStatus;
   expiresAt: string;
   createdAt: string;
@@ -61,8 +73,21 @@ export interface UcOrder {
   paidAt: string | null;
 }
 
-export interface UcOrderInput {
+export interface UcOrderItemInput {
   productId: string;
+  /**
+     * @minimum 1
+     * @maximum 99
+     */
+  quantity: number;
+}
+
+export interface UcOrderInput {
+  /**
+     * @minItems 1
+     * @maxItems 20
+     */
+  items: UcOrderItemInput[];
   /**
      * @minLength 3
      * @maxLength 32

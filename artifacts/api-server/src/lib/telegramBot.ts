@@ -1,5 +1,6 @@
 import { logger } from "./logger";
 import type { UcOrder } from "@workspace/db";
+import { getOrderItems } from "./ucStore";
 
 type TelegramMessage = {
   message_id: number;
@@ -75,7 +76,10 @@ function orderText(order: UcOrder): string {
     `Заказ ${order.id.slice(0, 8)}`,
     `Покупатель: ${buyer}`,
     `Игровой ID: ${order.playerId}`,
-    `Пакет: ${order.ucAmount.toLocaleString("ru-RU")} UC`,
+    "Состав заказа:",
+    ...getOrderItems(order).map(
+      (item) => `• ${item.ucAmount.toLocaleString("ru-RU")} UC × ${item.quantity} — ${(item.priceRub * item.quantity).toLocaleString("ru-RU")} ₽`,
+    ),
     `Сумма: ${order.priceRub.toLocaleString("ru-RU")} ₽`,
     `Статус: ${status}`,
   ].join("\n");

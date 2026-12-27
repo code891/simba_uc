@@ -39,7 +39,16 @@ export function OrderDetailsDialog({
             <DialogDescription>Полная информация о покупке и её текущем статусе.</DialogDescription>
           </DialogHeader>
           <dl className="order-detail-grid">
-            <div><dt>Пакет</dt><dd>{order.ucAmount.toLocaleString('ru-RU')} UC</dd></div>
+            <div className="order-detail-items">
+              <dt>Состав заказа</dt>
+              <dd>
+                {order.items.map((item) => (
+                  <span key={item.productId}>
+                    {item.ucAmount.toLocaleString('ru-RU')} UC × {item.quantity} · {rubles(item.priceRub * item.quantity)}
+                  </span>
+                ))}
+              </dd>
+            </div>
             <div><dt>Сумма</dt><dd>{rubles(order.priceRub)}</dd></div>
             <div><dt>Игровой ID</dt><dd>{order.playerId}</dd></div>
             <div><dt>Статус</dt><dd>{orderStatus(order)}</dd></div>

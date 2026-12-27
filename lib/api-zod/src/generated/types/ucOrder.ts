@@ -5,6 +5,7 @@
  * Telegram UC store API
  * OpenAPI spec version: 0.1.0
  */
+import type { UcOrderItem } from './ucOrderItem';
 import type { UcOrderStatus } from './ucOrderStatus';
 
 export interface UcOrder {
@@ -17,6 +18,7 @@ export interface UcOrder {
   productId: string;
   ucAmount: number;
   priceRub: number;
+  items: UcOrderItem[];
   status: UcOrderStatus;
   expiresAt: Date;
   createdAt: Date;

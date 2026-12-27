@@ -40,6 +40,9 @@ function OrderItem({ order, now, onOpen }: { order: UcOrder; now: number; onOpen
       <div>
         <div className="order-id">Заказ · {order.id}</div>
         <div className="order-amount">{order.ucAmount.toLocaleString('ru-RU')} UC</div>
+        <div className="order-items-summary">
+          {order.items.map((item) => `${item.ucAmount.toLocaleString('ru-RU')} UC × ${item.quantity}`).join(' · ')}
+        </div>
       </div>
       <div>
         <div className="order-detail">Игровой ID</div>

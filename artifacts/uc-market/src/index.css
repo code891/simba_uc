@@ -260,6 +260,22 @@
 .select-product { width:100%; display:flex; align-items:center; justify-content:center; gap:8px; border:1px solid hsl(var(--border)); background:transparent; color:hsl(var(--foreground)); border-radius:13px; padding:11px; margin-top:16px; font-size:12px; font-weight:700; cursor:pointer; transition:all .18s ease; }
 .select-product:hover,.select-product.chosen { color:hsl(var(--primary-foreground)); background:hsl(var(--primary)); border-color:hsl(var(--primary)); }
 .select-product:disabled { cursor:not-allowed; opacity:.55; }
+.cart-panel { margin-top:18px;padding:17px 19px;border:1px solid hsl(var(--primary) / .2);border-radius:20px;background:linear-gradient(120deg,hsl(28 100% 99%),hsl(350 72% 97%));box-shadow:var(--shadow-xs); }
+.cart-heading { display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px; }
+.cart-heading h2 { margin:3px 0 0;font:600 19px/1.15 var(--app-font-serif); }
+.cart-lines { display:grid; }
+.cart-line { display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:14px;padding:10px 0;border-top:1px solid hsl(var(--border) / .75); }
+.cart-line-product { display:grid;min-width:0;gap:3px; }
+.cart-line-product strong { font-size:12px; }
+.cart-line-product span { color:hsl(var(--muted-foreground));font-size:10px; }
+.cart-quantity-control { display:flex;align-items:center;gap:9px;font:700 12px var(--app-font-mono); }
+.cart-stepper { display:grid;width:30px;height:30px;place-items:center;border:1px solid hsl(var(--border));border-radius:10px;background:hsl(var(--card));color:hsl(var(--foreground));cursor:pointer; }
+.cart-stepper:hover:not(:disabled) { border-color:hsl(var(--primary));color:hsl(var(--primary)); }
+.cart-stepper:disabled { opacity:.45;cursor:not-allowed; }
+.cart-line-total { min-width:80px;text-align:right;font-size:12px; }
+.cart-total { display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:5px;padding-top:12px;border-top:1px solid hsl(var(--border)); }
+.cart-total span { color:hsl(var(--muted-foreground));font-size:10px; }
+.cart-total strong { color:hsl(var(--primary));font:700 17px var(--app-font-mono); }
 .purchase-panel { margin-top:34px; display:grid; grid-template-columns:.8fr 1.2fr; background:hsl(28 100% 99%); border:1px solid hsl(var(--card-border)); border-radius:27px; overflow:hidden; box-shadow:var(--shadow-sm); }
 .purchase-intro { background:hsl(20 74% 91%); padding:30px; }
 .purchase-intro h2 { font:600 25px/1.15 var(--app-font-serif); margin:12px 0 10px; }
@@ -348,8 +364,11 @@
 .order-detail-grid dt { color:hsl(var(--muted-foreground));font-size:9px;text-transform:uppercase;letter-spacing:.09em; }
 .order-detail-grid dd { margin:6px 0 0;overflow-wrap:anywhere;font-size:12px;font-weight:700; }
 .order-detail-grid .order-detail-id { grid-column:1 / -1; }
+.order-detail-grid .order-detail-items { grid-column:1 / -1; }
+.order-detail-items dd { display:grid;gap:4px; }
 .order-dialog-countdown { display:block;margin-top:4px;color:hsl(var(--primary));font-size:10px; }
 .order-id { font:11px var(--app-font-mono); color:hsl(var(--muted-foreground)); }
+.order-items-summary { margin-top:4px;color:hsl(var(--muted-foreground));font-size:9px;line-height:1.4; }
 .order-amount { font-weight:700; font-size:13px; margin-top:4px; }
 .order-detail { font-size:11px; color:hsl(var(--muted-foreground)); }
 .status-pill { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:7px 10px; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; }
@@ -413,6 +432,12 @@
   .purchase-intro { padding-bottom:19px; }
   .purchase-form { padding-top:20px; }
   .player-lookup-actions { align-items:flex-start;flex-direction:column; }
+  .cart-panel { padding:14px; }
+  .cart-line { gap:8px; }
+  .cart-quantity-control { gap:6px; }
+  .cart-stepper { width:28px;height:28px; }
+  .cart-line-total { min-width:66px;font-size:11px; }
+  .cart-total strong { font-size:15px; }
   .history-status-filter { min-height:38px; }
   .stat-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .stat-card { padding:11px 10px; }

@@ -288,7 +288,13 @@ export default function AdminPage({ confirmed, loading, previewMode = false }: {
         ) : (
           ordersQuery.data?.map((order) => (
             <article className="admin-order" key={order.id} data-testid={`admin-order-${order.id}`}>
-              <div><div className="order-id">{order.id}</div><div className="order-amount">{order.ucAmount.toLocaleString('ru-RU')} UC · {rubles(order.priceRub)}</div></div>
+              <div>
+                <div className="order-id">{order.id}</div>
+                <div className="order-amount">{order.ucAmount.toLocaleString('ru-RU')} UC · {rubles(order.priceRub)}</div>
+                <div className="order-items-summary">
+                  {order.items.map((item) => `${item.ucAmount.toLocaleString('ru-RU')} UC × ${item.quantity}`).join(' · ')}
+                </div>
+              </div>
               <div><div className="order-amount" style={{ fontSize: 12 }}>{order.displayName}{order.username ? ` · @${order.username}` : ''}</div><div className="order-detail">Игровой ID {order.playerId}</div></div>
               <div>
                 <span className="status-pill pending"><Clock3 size={12} /> Ожидает оплаты</span>

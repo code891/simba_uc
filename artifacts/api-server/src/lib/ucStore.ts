@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   db,
   ucOrdersTable,
   ucPlayerProfilesTable,
   ucProductsTable,
   type UcOrder,
+  type UcOrderItemSnapshot,
   type UcProduct,
 } from "@workspace/db";
 import type { TelegramUser } from "./telegramAuth";
@@ -22,6 +23,9 @@ const seedProducts = [
 ];
 
 export const UC_ORDER_PAYMENT_WINDOW_MS = 15 * 60 * 1000;
+const MAX_ORDER_TOTAL_RUB = 2_147_483_647;
+
+type RequestedOrderItem = { productId: string; quantity: number };
 
 export async function initializeUcStore(): Promise<void> {
   await db.insert(ucProductsTable).values(seedProducts).onConflictDoNothing();
@@ -88,15 +92,39 @@ export async function getAdminOrders(status?: "pending" | "paid" | "cancelled"):
 
 export async function createPendingOrder(
   user: TelegramUser,
-  productId: string,
+  requestedItems: RequestedOrderItem[],
   playerId: string,
-): Promise<{ order: UcOrder; product: UcProduct } | null> {
-  const [product] = await db
+): Promise<{ order: UcOrder } | null> {
+  const productIds = requestedItems.map((item) => item.productId);
+  if (requestedItems.length === 0 || new Set(productIds).size !== productIds.length) return null;
+
+  const products = await db
     .select()
     .from(ucProductsTable)
-    .where(and(eq(ucProductsTable.id, productId), eq(ucProductsTable.active, true)))
-    .limit(1);
-  if (!product || product.priceRub == null || product.priceRub <= 0) return null;
+    .where(and(inArray(ucProductsTable.id, productIds), eq(ucProductsTable.active, true)));
+  if (products.length !== requestedItems.length) return null;
+
+  const productsById = new Map(products.map((product) => [product.id, product]));
+  const items: UcOrderItemSnapshot[] = [];
+  for (const requested of requestedItems) {
+    const product = productsById.get(requested.productId);
+    if (!product || product.priceRub == null || product.priceRub <= 0) return null;
+    items.push({
+      productId: product.id,
+      ucAmount: product.ucAmount,
+      priceRub: product.priceRub,
+      quantity: requested.quantity,
+    });
+  }
+  const totalUc = items.reduce((sum, item) => sum + item.ucAmount * item.quantity, 0);
+  const totalPriceRub = items.reduce((sum, item) => sum + item.priceRub * item.quantity, 0);
+  if (
+    !Number.isSafeInteger(totalUc) ||
+    !Number.isSafeInteger(totalPriceRub) ||
+    totalPriceRub > MAX_ORDER_TOTAL_RUB
+  ) {
+    return null;
+  }
 
   const [order] = await db
     .insert(ucOrdersTable)
@@ -106,13 +134,14 @@ export async function createPendingOrder(
       displayName: getDisplayName(user),
       username: user.username ?? null,
       playerId,
-      productId: product.id,
-      ucAmount: product.ucAmount,
-      priceRub: product.priceRub,
+      productId: items[0]!.productId,
+      ucAmount: totalUc,
+      priceRub: totalPriceRub,
+      items,
     })
     .returning();
   if (!order) throw new Error("The order was not created");
-  return { order, product };
+  return { order };
 }
 
 export async function markOrderPaid(orderId: string): Promise<UcOrder | null> {
@@ -196,10 +225,17 @@ export function serializeProduct(product: UcProduct) {
 export function serializeOrder(order: UcOrder) {
   return {
     ...order,
+    items: getOrderItems(order),
     createdAt: order.createdAt.toISOString(),
     paidAt: order.paidAt?.toISOString() ?? null,
     expiresAt: new Date(order.createdAt.getTime() + UC_ORDER_PAYMENT_WINDOW_MS).toISOString(),
   };
+}
+
+export function getOrderItems(order: Pick<UcOrder, "items" | "productId" | "ucAmount" | "priceRub">): UcOrderItemSnapshot[] {
+  return order.items.length > 0
+    ? order.items
+    : [{ productId: order.productId, ucAmount: order.ucAmount, priceRub: order.priceRub, quantity: 1 }];
 }
 
 export function makeManagerLink(order: UcOrder): string {
@@ -208,7 +244,10 @@ export function makeManagerLink(order: UcOrder): string {
     "Здравствуйте! Хочу купить UC для PUBG Mobile.",
     `Заказ: ${order.id}`,
     `Игрок: ${order.playerId}`,
-    `Пакет: ${order.ucAmount} UC`,
+    "Состав заказа:",
+    ...getOrderItems(order).map(
+      (item) => `• ${item.ucAmount.toLocaleString("ru-RU")} UC × ${item.quantity} — ${(item.priceRub * item.quantity).toLocaleString("ru-RU")} ₽`,
+    ),
     `Сумма: ${order.priceRub} ₽`,
     "Срок оплаты: 15 минут.",
     `Покупатель: ${username}`,

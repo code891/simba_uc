@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Check, CircleHelp, Copy, Gem, RefreshCw } from 'lucide-react';
+import { ArrowRight, Check, CircleHelp, Copy, Gem, Minus, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Form,
@@ -26,6 +26,15 @@ import {
 const rubles = (value: number) =>
   new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(value) + ' ₽';
 
+const pluralize = (count: number, one: string, few: string, many: string) => {
+  const lastTwo = count % 100;
+  const last = count % 10;
+  if (lastTwo >= 11 && lastTwo <= 14) return many;
+  if (last === 1) return one;
+  if (last >= 2 && last <= 4) return few;
+  return many;
+};
+
 type PurchaseFormValues = {
   playerId: string;
   idConfirmed: boolean;
@@ -43,17 +52,17 @@ const defaultProductImages: Record<number, string> = {
 
 function ProductCard({
   product,
-  selected,
-  onSelect,
+  quantity,
+  onAdd,
 }: {
   product: UcProduct;
-  selected: boolean;
-  onSelect: () => void;
+  quantity: number;
+  onAdd: () => void;
 }) {
   const imageUrl = product.imageUrl ?? defaultProductImages[product.ucAmount];
 
   return (
-    <article className={`product-card${selected ? ' selected' : ''}`} data-testid={`card-product-${product.id}`}>
+    <article className={`product-card${quantity > 0 ? ' selected' : ''}`} data-testid={`card-product-${product.id}`}>
       <div className="product-art">
         {imageUrl ? (
           <img
@@ -80,14 +89,13 @@ function ProductCard({
         </div>
       </div>
       <button
-        className={`select-product${selected ? ' chosen' : ''}`}
+        className={`select-product${quantity > 0 ? ' chosen' : ''}`}
         type="button"
-        onClick={onSelect}
-        disabled={product.priceRub === null}
-        aria-pressed={selected}
-        data-testid={`button-select-product-${product.id}`}
+        onClick={onAdd}
+        disabled={product.priceRub === null || quantity >= 99}
+        data-testid={`button-add-product-${product.id}`}
       >
-        {product.priceRub === null ? 'Цена не указана' : selected ? <><Check size={14} /> Выбрано</> : 'Выбрать пакет'}
+        {product.priceRub === null ? 'Цена не указана' : <><Plus size={14} /> Добавить{quantity > 0 ? ` · ${quantity} в корзине` : ''}</>}
       </button>
     </article>
   );
@@ -104,7 +112,7 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
   const products = [...(productsQuery.data ?? [])]
     .filter((product) => product.active)
     .sort((a, b) => a.sortOrder - b.sortOrder);
-  const [selectedId, setSelectedId] = useState('');
+  const [cart, setCart] = useState<Record<string, number>>({});
   const form = useForm<PurchaseFormValues>({
     mode: 'onSubmit',
     defaultValues: { playerId: '', idConfirmed: false },
@@ -120,12 +128,27 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
       form.setValue('playerId', savedPlayerId);
     }
   }, [form, profileQuery.data?.savedPlayerId]);
-  const selected = products.find((product) => product.id === selectedId);
+  const cartItems = products
+    .filter((product) => (cart[product.id] ?? 0) > 0)
+    .map((product) => ({ product, quantity: cart[product.id] ?? 0 }));
+  const cartPackageCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const cartUcTotal = cartItems.reduce((sum, item) => sum + item.product.ucAmount * item.quantity, 0);
+  const cartPriceTotal = cartItems.reduce((sum, item) => sum + (item.product.priceRub ?? 0) * item.quantity, 0);
+  const changeCartQuantity = (productId: string, amount: number) => {
+    setCart((current) => {
+      const nextQuantity = Math.min(99, (current[productId] ?? 0) + amount);
+      const next = { ...current };
+      if (nextQuantity <= 0) delete next[productId];
+      else next[productId] = nextQuantity;
+      return next;
+    });
+    setFeedback(null);
+  };
   const validPlayerId = /^\d{6,15}$/.test(playerId.trim());
   const lookupMatchesCurrentId = lookupResult?.playerId === playerId.trim();
   const readyToOrder = Boolean(
-    selected &&
-    selected.priceRub !== null &&
+    cartItems.length > 0 &&
+    cartItems.every((item) => item.product.priceRub !== null) &&
     validPlayerId &&
     lookupMatchesCurrentId &&
     idConfirmed &&
@@ -168,19 +191,19 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
   };
 
   const submitOrder: SubmitHandler<PurchaseFormValues> = ({ playerId: submittedPlayerId, idConfirmed: confirmed }) => {
-    if (!selected || selected.priceRub === null || !validPlayerId || !confirmed || !lookupMatchesCurrentId || !lookupResult) return;
+    if (cartItems.length === 0 || !readyToOrder || !confirmed || !lookupMatchesCurrentId || !lookupResult) return;
     setFeedback(null);
     if (previewMode) {
       setFeedback({
         kind: 'success',
-        text: `Демо-заказ на ${selected.ucAmount.toLocaleString('ru-RU')} UC за ${rubles(selected.priceRub)} проверен. Он не сохранён и не отправлен менеджеру.`,
+        text: `Демо-заказ на ${cartUcTotal.toLocaleString('ru-RU')} UC · ${cartPackageCount} ${pluralize(cartPackageCount, 'пакет', 'пакета', 'пакетов')} за ${rubles(cartPriceTotal)} проверен. Он не сохранён и не отправлен менеджеру.`,
       });
       return;
     }
     createOrder.mutate(
       {
         data: {
-          productId: selected.id,
+          items: cartItems.map(({ product, quantity }) => ({ productId: product.id, quantity })),
           playerId: submittedPlayerId.trim(),
           verificationToken: lookupResult.verificationToken,
         },
@@ -189,9 +212,12 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
         onSuccess: (result) => {
           setFeedback({
             kind: 'success',
-            text: `Заказ ${result.order.id} создан. Оплатите его в течение 15 минут и перейдите в чат с менеджером, чтобы договориться о получении UC.`,
+            text: `Заказ ${result.order.id.slice(0, 8)} на ${result.order.ucAmount.toLocaleString('ru-RU')} UC за ${rubles(result.order.priceRub)} создан. Оплатите его в течение 15 минут и перейдите в чат с менеджером.`,
             managerLink: result.managerLink,
           });
+          setCart({});
+          setLookupResult(null);
+          form.setValue('idConfirmed', false);
           void queryClient.invalidateQueries({ queryKey: getListUcOrdersQueryKey() });
           void queryClient.invalidateQueries({ queryKey: getGetUcProfileQueryKey() });
         },
@@ -219,15 +245,15 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
         <div className="hero-copy">
           <span className="eyebrow">PUBG MOBILE · UC</span>
           <h1 id="catalog-title">Пополните UC</h1>
-          <p>Выберите пакет, укажите игровой ID и оформите заказ у менеджера. Цена известна заранее.</p>
+          <p>Добавьте в корзину один или несколько пакетов, укажите игровой ID и оформите заказ у менеджера.</p>
         </div>
       </section>
 
       <div className="section-heading">
         <div>
           <span className="eyebrow">Каталог</span>
-          <h2>Выберите пакет UC</h2>
-          <p>Цены указаны в российских рублях.</p>
+          <h2>Добавьте пакеты UC</h2>
+          <p>В одном заказе можно сочетать разные пакеты и менять их количество.</p>
         </div>
         <span className="section-kicker">01 / 03</span>
       </div>
@@ -258,11 +284,59 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
             <ProductCard
               key={product.id}
               product={product}
-              selected={selectedId === product.id}
-              onSelect={() => { setSelectedId(product.id); setFeedback(null); }}
+              quantity={cart[product.id] ?? 0}
+              onAdd={() => changeCartQuantity(product.id, 1)}
             />
           ))}
         </div>
+      )}
+
+      {cartItems.length > 0 && (
+        <section className="cart-panel" aria-label="Корзина" data-testid="section-cart">
+          <div className="cart-heading">
+            <div><span className="eyebrow">Корзина</span><h2>Состав заказа</h2></div>
+            <button type="button" className="small-button" onClick={() => { setCart({}); setFeedback(null); }} data-testid="button-clear-cart">
+              <Trash2 size={13} /> Очистить
+            </button>
+          </div>
+          <div className="cart-lines">
+            {cartItems.map(({ product, quantity }) => (
+              <div className="cart-line" key={product.id} data-testid={`cart-line-${product.id}`}>
+                <div className="cart-line-product">
+                  <strong>{product.ucAmount.toLocaleString('ru-RU')} UC</strong>
+                  <span>{rubles(product.priceRub ?? 0)} за пакет</span>
+                </div>
+                <div className="cart-quantity-control" aria-label={`Количество пакетов ${product.ucAmount} UC`}>
+                  <button
+                    type="button"
+                    className="cart-stepper"
+                    onClick={() => changeCartQuantity(product.id, -1)}
+                    aria-label={`Уменьшить количество пакетов ${product.ucAmount} UC`}
+                    data-testid={`button-decrease-cart-${product.id}`}
+                  >
+                    <Minus size={13} />
+                  </button>
+                  <span data-testid={`text-cart-quantity-${product.id}`}>{quantity}</span>
+                  <button
+                    type="button"
+                    className="cart-stepper"
+                    onClick={() => changeCartQuantity(product.id, 1)}
+                    disabled={quantity >= 99}
+                    aria-label={`Увеличить количество пакетов ${product.ucAmount} UC`}
+                    data-testid={`button-increase-cart-${product.id}`}
+                  >
+                    <Plus size={13} />
+                  </button>
+                </div>
+                <strong className="cart-line-total">{rubles((product.priceRub ?? 0) * quantity)}</strong>
+              </div>
+            ))}
+          </div>
+          <div className="cart-total">
+            <span>{cartUcTotal.toLocaleString('ru-RU')} UC · {cartPackageCount} {pluralize(cartPackageCount, 'пакет', 'пакета', 'пакетов')}</span>
+            <strong>{rubles(cartPriceTotal)}</strong>
+          </div>
+        </section>
       )}
 
       <section className="purchase-panel" aria-labelledby="purchase-title">
@@ -270,7 +344,7 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
           <span className="eyebrow">02 / 03 · Данные заказа</span>
           <h2 id="purchase-title">Укажите игровой ID</h2>
           <p>Введите ID из профиля PUBG Mobile, проверьте найденный ник и подтвердите, что это ваш аккаунт.</p>
-          <div className="step-row"><span className="step-dot">1</span> Выберите пакет UC</div>
+          <div className="step-row"><span className="step-dot">1</span> Добавьте пакеты в корзину</div>
           <div className="step-row"><span className="step-dot">2</span> Укажите игровой ID</div>
           <div className="step-row"><span className="step-dot">3</span> Проверьте ник и подтвердите, что он ваш</div>
           <div className="step-row"><span className="step-dot">4</span> Перейдите к менеджеру</div>
@@ -360,19 +434,13 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
               {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Скопировано' : 'Копировать ID'}
             </button>
             <div className="form-total">
-              {selected ? `Выбрано: ${selected.ucAmount.toLocaleString('ru-RU')} UC` : 'Сначала выберите пакет'}
-              <strong>{selected?.priceRub == null ? '—' : rubles(selected.priceRub)}</strong>
+              {cartItems.length > 0 ? `${cartItems.length} ${pluralize(cartItems.length, 'товар', 'товара', 'товаров')} · ${cartPackageCount} ${pluralize(cartPackageCount, 'пакет', 'пакета', 'пакетов')} · ${cartUcTotal.toLocaleString('ru-RU')} UC` : 'Сначала добавьте пакет'}
+              <strong>{cartItems.length > 0 ? rubles(cartPriceTotal) : '—'}</strong>
             </div>
             <button className="primary-button" type="submit" disabled={!readyToOrder} data-testid="button-place-order">
               {previewMode ? <>Проверить заказ <ArrowRight size={15} /></> : createOrder.isPending ? 'Подготовка…' : <>Продолжить <ArrowRight size={15} /></>}
             </button>
           </div>
-          {selected?.priceRub === null && (
-            <div className="notice" role="status" style={{ marginTop: 14 }}>
-              <CircleHelp size={16} aria-hidden="true" />
-              <span><strong>Цена пока не указана</strong>Заказать этот пакет можно будет после того, как продавец установит цену.</span>
-            </div>
-          )}
           {feedback && (
             <div className={`notice ${feedback.kind}`} role={feedback.kind === 'error' ? 'alert' : 'status'} style={{ marginTop: 15 }} data-testid={`status-order-${feedback.kind}`}>
               {feedback.kind === 'success' ? <Check size={17} aria-hidden="true" /> : <CircleHelp size={17} aria-hidden="true" />}
