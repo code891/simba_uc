@@ -18,6 +18,7 @@ export interface UcOrder {
   ucAmount: number;
   priceRub: number;
   status: UcOrderStatus;
+  expiresAt: Date;
   createdAt: Date;
   /** @nullable */
   paidAt: Date | null;

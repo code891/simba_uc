@@ -55,6 +55,34 @@ paths:
                 $ref: "#/components/schemas/UcProfile"
         "401":
           description: Telegram Web App authentication is missing or invalid
+  /uc/player-lookup:
+    post:
+      operationId: lookupUcPlayer
+      tags: [uc-store]
+      summary: Verify a PUBG Mobile player ID and return the nickname
+      security:
+        - TelegramWebAppAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UcPlayerLookupInput"
+      responses:
+        "200":
+          description: Player nickname and short-lived order verification token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UcPlayerLookupResult"
+        "400":
+          description: Player ID is invalid
+        "404":
+          description: Player ID was not found
+        "429":
+          description: Lookup limit was reached
+        "503":
+          description: Player lookup is not configured or temporarily unavailable
   /uc/orders:
     get:
       operationId: listUcOrders
@@ -125,7 +153,7 @@ paths:
           required: false
           schema:
             type: string
-            enum: [pending, paid]
+            enum: [pending, paid, cancelled]
       responses:
         "200":
           description: Orders sorted newest first
@@ -177,6 +205,30 @@ paths:
                 $ref: "#/components/schemas/UcOrder"
         "404":
           description: Order does not exist or was already paid
+        "403":
+          description: Telegram user is not an administrator
+  /uc/admin/orders/{id}/cancel:
+    post:
+      operationId: cancelUcOrder
+      tags: [uc-store]
+      summary: Cancel a pending order as an administrator
+      security:
+        - TelegramWebAppAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Cancelled order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UcOrder"
+        "404":
+          description: Order does not exist or is no longer pending
         "403":
           description: Telegram user is not an administrator
   /uc/admin/products/{id}:
@@ -249,13 +301,15 @@ components:
           type: string
         username:
           type: [string, "null"]
+        photoUrl:
+          type: [string, "null"]
         totalUc:
           type: integer
         totalSpentRub:
           type: integer
         paidOrderCount:
           type: integer
-      required: [telegramId, displayName, username, totalUc, totalSpentRub, paidOrderCount]
+      required: [telegramId, displayName, username, photoUrl, totalUc, totalSpentRub, paidOrderCount]
     UcOrder:
       type: object
       properties:
@@ -277,14 +331,17 @@ components:
           type: integer
         status:
           type: string
-          enum: [pending, paid]
+          enum: [pending, paid, cancelled]
+        expiresAt:
+          type: string
+          format: date-time
         createdAt:
           type: string
           format: date-time
         paidAt:
           type: [string, "null"]
           format: date-time
-      required: [id, telegramId, displayName, username, playerId, productId, ucAmount, priceRub, status, createdAt, paidAt]
+      required: [id, telegramId, displayName, username, playerId, productId, ucAmount, priceRub, status, createdAt, paidAt, expiresAt]
     UcOrderInput:
       type: object
       properties:
@@ -294,7 +351,28 @@ components:
           type: string
           minLength: 3
           maxLength: 32
-      required: [productId, playerId]
+        verificationToken:
+          type: string
+      required: [productId, playerId, verificationToken]
+    UcPlayerLookupInput:
+      type: object
+      properties:
+        playerId:
+          type: string
+          minLength: 6
+          maxLength: 15
+          pattern: "^[0-9]+$"
+      required: [playerId]
+    UcPlayerLookupResult:
+      type: object
+      properties:
+        playerId:
+          type: string
+        nickname:
+          type: string
+        verificationToken:
+          type: string
+      required: [playerId, nickname, verificationToken]
     UcOrderCreated:
       type: object
       properties:

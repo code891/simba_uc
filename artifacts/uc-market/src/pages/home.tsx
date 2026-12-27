@@ -1,16 +1,34 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
+import { useForm, type SubmitHandler } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Check, CircleHelp, Copy, Gem, RefreshCw } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 import {
   getGetUcProfileQueryKey,
   getListUcOrdersQueryKey,
   useCreateUcOrder,
+  useLookupUcPlayer,
   useListUcProducts,
+  type UcPlayerLookupResult,
   type UcProduct,
 } from '@workspace/api-client-react';
 
 const rubles = (value: number) =>
   new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(value) + ' ₽';
+
+type PurchaseFormValues = {
+  playerId: string;
+  idConfirmed: boolean;
+};
 
 const defaultProductImages: Record<number, string> = {
   60: `${import.meta.env.BASE_URL}products/60.webp`,
@@ -78,20 +96,69 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
   const queryClient = useQueryClient();
   const productsQuery = useListUcProducts();
   const createOrder = useCreateUcOrder();
+  const playerLookup = useLookupUcPlayer();
   const products = [...(productsQuery.data ?? [])]
     .filter((product) => product.active)
     .sort((a, b) => a.sortOrder - b.sortOrder);
   const [selectedId, setSelectedId] = useState('');
-  const [playerId, setPlayerId] = useState('');
+  const form = useForm<PurchaseFormValues>({
+    mode: 'onSubmit',
+    defaultValues: { playerId: '', idConfirmed: false },
+  });
+  const playerId = form.watch('playerId');
+  const idConfirmed = form.watch('idConfirmed');
+  const [lookupResult, setLookupResult] = useState<UcPlayerLookupResult | null>(null);
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string; managerLink?: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const selected = products.find((product) => product.id === selectedId);
-  const validPlayerId = playerId.trim().length >= 3 && playerId.trim().length <= 32;
-  const readyToOrder = Boolean(selected && selected.priceRub !== null && validPlayerId && !createOrder.isPending);
+  const validPlayerId = /^\d{6,15}$/.test(playerId.trim());
+  const lookupMatchesCurrentId = lookupResult?.playerId === playerId.trim();
+  const readyToOrder = Boolean(
+    selected &&
+    selected.priceRub !== null &&
+    validPlayerId &&
+    lookupMatchesCurrentId &&
+    idConfirmed &&
+    !playerLookup.isPending &&
+    !createOrder.isPending,
+  );
 
-  const submitOrder = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!selected || selected.priceRub === null || !validPlayerId) return;
+  const verifyPlayerId = () => {
+    if (!validPlayerId) return;
+    setLookupResult(null);
+    form.setValue('idConfirmed', false);
+    setFeedback(null);
+    if (previewMode) {
+      setLookupResult({
+        playerId: playerId.trim(),
+        nickname: 'Демо-ник',
+        verificationToken: 'preview-only',
+      });
+      return;
+    }
+    playerLookup.mutate(
+      { data: { playerId: playerId.trim() } },
+      {
+        onSuccess: (result) => {
+          setLookupResult(result);
+          setFeedback(null);
+        },
+        onError: (error) => {
+          const status = (error as { status?: number }).status;
+          const text =
+            status === 404
+              ? 'Игрок с таким ID не найден. Проверьте цифры в профиле PUBG Mobile.'
+              : status === 429
+                ? 'Лимит проверок исчерпан. Попробуйте позже.'
+                : 'Сервис проверки временно недоступен. Попробуйте позже.';
+          setFeedback({ kind: 'error', text });
+        },
+      },
+    );
+  };
+
+  const submitOrder: SubmitHandler<PurchaseFormValues> = ({ playerId: submittedPlayerId, idConfirmed: confirmed }) => {
+    if (!selected || selected.priceRub === null || !validPlayerId || !confirmed || !lookupMatchesCurrentId || !lookupResult) return;
     setFeedback(null);
     if (previewMode) {
       setFeedback({
@@ -101,12 +168,18 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
       return;
     }
     createOrder.mutate(
-      { data: { productId: selected.id, playerId: playerId.trim() } },
+      {
+        data: {
+          productId: selected.id,
+          playerId: submittedPlayerId.trim(),
+          verificationToken: lookupResult.verificationToken,
+        },
+      },
       {
         onSuccess: (result) => {
           setFeedback({
             kind: 'success',
-            text: `Заказ ${result.order.id} создан. Перейдите в чат с менеджером, чтобы договориться об оплате и получении UC.`,
+            text: `Заказ ${result.order.id} создан. Оплатите его в течение 15 минут и перейдите в чат с менеджером, чтобы договориться о получении UC.`,
             managerLink: result.managerLink,
           });
           void queryClient.invalidateQueries({ queryKey: getListUcOrdersQueryKey() });
@@ -135,7 +208,7 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
       <section className="hero" aria-labelledby="catalog-title">
         <div className="hero-copy">
           <span className="eyebrow">PUBG MOBILE · UC</span>
-          <h1 id="catalog-title">Пополните UC к следующей игре</h1>
+          <h1 id="catalog-title">Пополните UC</h1>
           <p>Выберите пакет, укажите игровой ID и оформите заказ у менеджера. Цена известна заранее.</p>
         </div>
       </section>
@@ -186,27 +259,92 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
         <div className="purchase-intro">
           <span className="eyebrow">02 / 03 · Данные заказа</span>
           <h2 id="purchase-title">Укажите игровой ID</h2>
-          <p>Введите числовой ID из профиля PUBG Mobile. Менеджер использует его для пополнения нужного аккаунта.</p>
+          <p>Введите ID из профиля PUBG Mobile, проверьте найденный ник и подтвердите, что это ваш аккаунт.</p>
           <div className="step-row"><span className="step-dot">1</span> Выберите пакет UC</div>
           <div className="step-row"><span className="step-dot">2</span> Укажите игровой ID</div>
-          <div className="step-row"><span className="step-dot">3</span> Перейдите к менеджеру</div>
+          <div className="step-row"><span className="step-dot">3</span> Проверьте ник и подтвердите, что он ваш</div>
+          <div className="step-row"><span className="step-dot">4</span> Перейдите к менеджеру</div>
         </div>
-        <form className="purchase-form" onSubmit={submitOrder}>
-          <label className="field-label" htmlFor="player-id">Игровой ID PUBG Mobile</label>
-          <input
-            id="player-id"
-            className="text-input"
-            value={playerId}
-            onChange={(event) => { setPlayerId(event.target.value); setCopied(false); }}
-            placeholder="Введите игровой ID"
-            minLength={3}
-            maxLength={32}
-            autoComplete="off"
-            inputMode="numeric"
-            aria-describedby="player-id-help"
-            data-testid="input-player-id"
+        <Form {...form}>
+        <form className="purchase-form" onSubmit={form.handleSubmit(submitOrder)}>
+          <FormField
+            control={form.control}
+            name="playerId"
+            rules={{ validate: (value) => /^\d{6,15}$/.test(value.trim()) || 'Введите игровой ID цифрами: от 6 до 15 цифр.' }}
+            render={({ field }) => (
+              <FormItem className="purchase-player-field space-y-0">
+                <FormLabel className="field-label">Игровой ID PUBG Mobile</FormLabel>
+                <FormControl>
+                  <input
+                    {...field}
+                    className="text-input"
+                    onChange={(event) => {
+                      field.onChange(event);
+                      form.setValue('idConfirmed', false, { shouldDirty: true });
+                      form.clearErrors('idConfirmed');
+                      setLookupResult(null);
+                      setCopied(false);
+                      setFeedback(null);
+                    }}
+                    placeholder="Введите игровой ID"
+                    minLength={6}
+                    maxLength={15}
+                    autoComplete="off"
+                    inputMode="numeric"
+                    data-testid="input-player-id"
+                  />
+                </FormControl>
+                <FormDescription className="field-help">Укажите от 6 до 15 цифр из профиля игры.</FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
           />
-          <p className="field-help" id="player-id-help">Проверьте ID в профиле игры перед заказом. От 3 до 32 цифр.</p>
+          <div className="player-lookup-actions">
+            <button
+              type="button"
+              className="small-button"
+              onClick={verifyPlayerId}
+              disabled={!validPlayerId || playerLookup.isPending || lookupMatchesCurrentId}
+              data-testid="button-verify-player-id"
+            >
+              {playerLookup.isPending ? 'Проверяем…' : lookupMatchesCurrentId ? 'Ник проверен' : 'Проверить ник'}
+            </button>
+            <p>
+                {previewMode
+                  ? 'В Preview показан пример; реальная проверка Rantey работает при запуске из Telegram.'
+                : 'При проверке игровой ID передаётся сервису Rantey.'}
+            </p>
+          </div>
+          {lookupMatchesCurrentId && lookupResult && (
+            <>
+              <div className="player-lookup-result" role="status" data-testid="status-player-lookup">
+                <span>{previewMode ? 'Пример ника · Preview' : 'Найденный ник в PUBG Mobile'}</span>
+                <strong>{lookupResult.nickname}</strong>
+                <p>Если это не ваш ник, измените ID и проверьте ещё раз.</p>
+              </div>
+              <FormField
+                control={form.control}
+                name="idConfirmed"
+                rules={{ validate: (value) => value || 'Подтвердите, что это ваш игровой аккаунт.' }}
+                render={({ field }) => (
+                  <FormItem className="id-confirmation space-y-0">
+                    <FormControl>
+                      <Checkbox
+                        checked={field.value}
+                        onCheckedChange={(checked) => field.onChange(checked === true)}
+                        data-testid="checkbox-confirm-player-id"
+                      />
+                    </FormControl>
+                    <div className="id-confirmation-copy">
+                      <FormLabel>Да, это мой ник и мой аккаунт</FormLabel>
+                      <FormDescription>Заказ можно оформить после подтверждения найденного ника.</FormDescription>
+                      <FormMessage />
+                    </div>
+                  </FormItem>
+                )}
+              />
+            </>
+          )}
           <div className="submit-row">
             <button type="button" className="small-button" onClick={() => void copyPlayerId()} disabled={!validPlayerId} data-testid="button-copy-player-id">
               {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Скопировано' : 'Копировать ID'}
@@ -240,6 +378,7 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
             </div>
           )}
         </form>
+        </Form>
       </section>
 
       <footer className="page-footer">

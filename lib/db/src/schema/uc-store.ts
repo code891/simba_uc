@@ -1,6 +1,6 @@
 import { pgEnum, pgTable, integer, text, timestamp, boolean } from "drizzle-orm/pg-core";
 
-export const ucOrderStatus = pgEnum("uc_order_status", ["pending", "paid"]);
+export const ucOrderStatus = pgEnum("uc_order_status", ["pending", "paid", "cancelled"]);
 
 export const ucProductsTable = pgTable("uc_products", {
   id: text("id").primaryKey(),

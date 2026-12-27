@@ -11,6 +11,8 @@ export interface UcProfile {
   displayName: string;
   /** @nullable */
   username: string | null;
+  /** @nullable */
+  photoUrl: string | null;
   totalUc: number;
   totalSpentRub: number;
   paidOrderCount: number;

@@ -13,4 +13,5 @@ export interface UcOrderInput {
      * @maxLength 32
      */
   playerId: string;
+  verificationToken: string;
 }

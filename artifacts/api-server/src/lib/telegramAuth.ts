@@ -6,6 +6,7 @@ export type TelegramUser = {
   firstName: string;
   lastName?: string;
   username?: string;
+  photoUrl?: string;
 };
 
 declare global {
@@ -57,14 +58,25 @@ export function verifyTelegramInitData(
       first_name?: string;
       last_name?: string;
       username?: string;
+      photo_url?: string;
     };
     if (user.id == null || !user.first_name) return null;
+    let photoUrl: string | undefined;
+    if (typeof user.photo_url === "string" && user.photo_url.length <= 2048) {
+      try {
+        const parsedPhotoUrl = new URL(user.photo_url);
+        if (parsedPhotoUrl.protocol === "https:") photoUrl = parsedPhotoUrl.toString();
+      } catch {
+        // An unavailable or malformed optional avatar must not block Telegram sign-in.
+      }
+    }
 
     return {
       id: String(user.id),
       firstName: user.first_name.slice(0, 80),
       ...(user.last_name ? { lastName: user.last_name.slice(0, 80) } : {}),
       ...(user.username ? { username: user.username.slice(0, 64) } : {}),
+      ...(photoUrl ? { photoUrl } : {}),
     };
   } catch {
     return null;

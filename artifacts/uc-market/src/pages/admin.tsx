@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, Clock3, ImagePlus, RefreshCw, Save, ShieldAlert, TrendingUp, UsersRound } from 'lucide-react';
+import { Check, CircleX, Clock3, ImagePlus, RefreshCw, Save, ShieldAlert, TrendingUp, UsersRound } from 'lucide-react';
 import {
   getGetUcAdminSummaryQueryKey,
   getGetUcProfileQueryKey,
@@ -9,12 +9,15 @@ import {
   getListUcOrdersQueryKey,
   getListUcProductsQueryKey,
   useGetUcAdminSummary,
+  useCancelUcOrder,
   useListUcAdminOrders,
   useListUcAdminProducts,
   useMarkUcOrderPaid,
   useUpdateUcProduct,
   type UcProduct,
 } from '@workspace/api-client-react';
+import { useNow } from '@/hooks/use-now';
+import { formatPaymentCountdown } from '@/lib/order-payment';
 
 const pendingParams = { status: 'pending' as const };
 const rubles = (value: number) =>
@@ -139,6 +142,7 @@ export default function AdminPage({ confirmed, loading, previewMode = false }: {
       enabled: confirmed,
       queryKey: getListUcAdminOrdersQueryKey(pendingParams),
       refetchOnMount: 'always',
+      refetchInterval: 10_000,
     },
   });
   const productsQuery = useListUcAdminProducts({
@@ -149,7 +153,9 @@ export default function AdminPage({ confirmed, loading, previewMode = false }: {
     },
   });
   const markPaid = useMarkUcOrderPaid();
+  const cancelOrder = useCancelUcOrder();
   const updateProduct = useUpdateUcProduct();
+  const now = useNow();
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
   if (previewMode) {
@@ -216,6 +222,20 @@ export default function AdminPage({ confirmed, loading, previewMode = false }: {
     );
   };
 
+  const cancelPendingOrder = (id: string) => {
+    setFeedback(null);
+    cancelOrder.mutate(
+      { id },
+      {
+        onSuccess: () => {
+          setFeedback({ kind: 'success', text: `Заказ ${id} отменён.` });
+          invalidateAdminData();
+        },
+        onError: () => setFeedback({ kind: 'error', text: 'Не удалось отменить заказ. Обновите страницу и попробуйте снова.' }),
+      },
+    );
+  };
+
   if (loading) {
     return <main className="content"><div className="page-title"><div><span className="eyebrow">Панель продавца</span><h1>Обзор магазина</h1></div></div><div className="admin-metrics">{[0, 1, 2, 3].map((i) => <div className="admin-metric" key={i}><div className="skeleton" style={{ height: 55 }} /></div>)}</div></main>;
   }
@@ -248,7 +268,7 @@ export default function AdminPage({ confirmed, loading, previewMode = false }: {
           <button type="button" className="small-button" onClick={() => void summary.refetch()} data-testid="button-retry-summary"><RefreshCw size={14} /> Повторить</button>
         </div>
       ) : (
-        <section className="admin-metrics" aria-label="Sales summary">
+          <section className="admin-metrics" aria-label="Сводка продаж">
           <article className="admin-metric"><div className="stat-caption"><Clock3 size={12} /> Ждут оплаты</div><div className="stat-value" data-testid="text-admin-pending">{summary.data.pendingOrders.toLocaleString('ru-RU')}</div></article>
           <article className="admin-metric"><div className="stat-caption"><Check size={12} /> Оплачено заказов</div><div className="stat-value" data-testid="text-admin-paid">{summary.data.paidOrders.toLocaleString('ru-RU')}</div></article>
           <article className="admin-metric"><div className="stat-caption"><TrendingUp size={12} /> Выручка</div><div className="stat-value" data-testid="text-admin-revenue">{rubles(summary.data.totalRevenueRub)}</div></article>
@@ -270,10 +290,34 @@ export default function AdminPage({ confirmed, loading, previewMode = false }: {
             <article className="admin-order" key={order.id} data-testid={`admin-order-${order.id}`}>
               <div><div className="order-id">{order.id}</div><div className="order-amount">{order.ucAmount.toLocaleString('ru-RU')} UC · {rubles(order.priceRub)}</div></div>
               <div><div className="order-amount" style={{ fontSize: 12 }}>{order.displayName}{order.username ? ` · @${order.username}` : ''}</div><div className="order-detail">Игровой ID {order.playerId}</div></div>
-              <span className="status-pill pending"><Clock3 size={12} /> Ожидает оплаты</span>
-              <button type="button" className="small-button" onClick={() => confirmPayment(order.id)} disabled={markPaid.isPending} data-testid={`button-mark-paid-${order.id}`}>
-                <Check size={13} /> {markPaid.isPending ? 'Обновляем' : 'Оплачено'}
-              </button>
+              <div>
+                <span className="status-pill pending"><Clock3 size={12} /> Ожидает оплаты</span>
+                <div className="order-detail payment-countdown">
+                  {formatPaymentCountdown(order.expiresAt, now) === '00:00'
+                    ? 'Срок истёк, отменяем…'
+                    : `Оплатить за ${formatPaymentCountdown(order.expiresAt, now)}`}
+                </div>
+              </div>
+              <div className="admin-order-actions">
+                <button
+                  type="button"
+                  className="small-button"
+                  onClick={() => confirmPayment(order.id)}
+                  disabled={markPaid.isPending || cancelOrder.isPending || formatPaymentCountdown(order.expiresAt, now) === '00:00'}
+                  data-testid={`button-mark-paid-${order.id}`}
+                >
+                  <Check size={13} /> {markPaid.isPending ? 'Обновляем' : 'Оплачено'}
+                </button>
+                <button
+                  type="button"
+                  className="small-button cancel-order-button"
+                  onClick={() => cancelPendingOrder(order.id)}
+                  disabled={markPaid.isPending || cancelOrder.isPending}
+                  data-testid={`button-cancel-order-${order.id}`}
+                >
+                  <CircleX size={13} /> {cancelOrder.isPending ? 'Отменяем' : 'Отменить'}
+                </button>
+              </div>
             </article>
           ))
         )}

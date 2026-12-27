@@ -1,6 +1,8 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import {
+  CancelUcOrderParams,
+  CancelUcOrderResponse,
   CreateUcOrderBody,
   GetUcAdminSummaryResponse,
   GetUcProfileResponse,
@@ -11,6 +13,8 @@ import {
   ListUcProductsResponse,
   MarkUcOrderPaidParams,
   MarkUcOrderPaidResponse,
+  LookupUcPlayerBody,
+  LookupUcPlayerResponse,
   UpdateUcProductBody,
   UpdateUcProductParams,
   UpdateUcProductResponse,
@@ -20,7 +24,14 @@ import { db, ucOrdersTable, ucProductsTable } from "@workspace/db";
 import { logger } from "../lib/logger";
 import { requireTelegramAdmin, requireTelegramUser } from "../lib/telegramAuth";
 import {
+  createPlayerVerification,
+  lookupPubgMobileNickname,
+  PlayerLookupError,
+  verifyPlayerVerification,
+} from "../lib/playerLookup";
+import {
   createPendingOrder,
+  cancelPendingOrder,
   getActiveProducts,
   getAdminOrders,
   getAdminSummary,
@@ -33,7 +44,7 @@ import {
   serializeProduct,
   updateProduct,
 } from "../lib/ucStore";
-import { notifyAdminOrder, notifyPaidOrder } from "../lib/telegramBot";
+import { notifyAdminOrder, notifyCancelledOrder, notifyPaidOrder } from "../lib/telegramBot";
 
 const router: IRouter = Router();
 
@@ -102,6 +113,7 @@ router.get("/uc/profile", requireTelegramUser, async (req, res): Promise<void> =
     telegramId: user.id,
     displayName: [user.firstName, user.lastName].filter(Boolean).join(" "),
     username: user.username ?? null,
+    photoUrl: user.photoUrl ?? null,
     totalUc: Number(totals.totalUc),
     totalSpentRub: Number(totals.totalSpentRub),
     paidOrderCount: Number(totals.paidOrderCount),
@@ -119,6 +131,35 @@ router.get("/uc/orders", requireTelegramUser, async (req, res): Promise<void> =>
   res.json(ListUcOrdersResponse.parse(orders.map(serializeOrder)));
 });
 
+router.post("/uc/player-lookup", requireTelegramUser, async (req, res): Promise<void> => {
+  const parsed = LookupUcPlayerBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const user = req.telegramUser;
+  if (!user) {
+    res.status(401).json({ error: "Telegram user is required" });
+    return;
+  }
+
+  try {
+    const nickname = await lookupPubgMobileNickname(parsed.data.playerId);
+    const result = createPlayerVerification(user.id, parsed.data.playerId, nickname);
+    res.json(LookupUcPlayerResponse.parse(result));
+  } catch (error) {
+    const status = error instanceof PlayerLookupError ? error.status : 503;
+    req.log.warn({ status }, "PUBG Mobile player lookup failed");
+    const message =
+      status === 404
+        ? "Игрок с таким ID не найден. Проверьте ID в игре."
+        : status === 429
+          ? "Достигнут лимит проверок. Попробуйте позже."
+          : "Проверка ника временно недоступна. Попробуйте позже.";
+    res.status(status).json({ error: message });
+  }
+});
+
 router.post("/uc/orders", requireTelegramUser, async (req, res): Promise<void> => {
   const parsed = CreateUcOrderBody.safeParse(req.body);
   if (!parsed.success) {
@@ -128,6 +169,10 @@ router.post("/uc/orders", requireTelegramUser, async (req, res): Promise<void> =
   const user = req.telegramUser;
   if (!user) {
     res.status(401).json({ error: "Telegram user is required" });
+    return;
+  }
+  if (!verifyPlayerVerification(parsed.data.verificationToken, user.id, parsed.data.playerId)) {
+    res.status(400).json({ error: "Сначала проверьте ID и подтвердите найденный ник." });
     return;
   }
 
@@ -176,6 +221,26 @@ router.get(
   async (_req, res): Promise<void> => {
     const products = await getAllProducts();
     res.json(ListUcAdminProductsResponse.parse(products.map(serializeProduct)));
+  },
+);
+
+router.post(
+  "/uc/admin/orders/:id/cancel",
+  requireTelegramUser,
+  requireTelegramAdmin,
+  async (req, res): Promise<void> => {
+    const params = CancelUcOrderParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const order = await cancelPendingOrder(params.data.id);
+    if (!order) {
+      res.status(404).json({ error: "Order does not exist or is no longer pending" });
+      return;
+    }
+    void notifyCancelledOrder(order, "admin");
+    res.json(CancelUcOrderResponse.parse(serializeOrder(order)));
   },
 );
 

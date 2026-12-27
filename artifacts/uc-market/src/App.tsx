@@ -5,7 +5,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
 import { Route, Switch, useLocation, Router as WouterRouter, Link } from 'wouter';
-import { CircleUserRound, Gamepad2, ShieldCheck, Sparkles } from 'lucide-react';
+import { CircleUserRound, Gamepad2, ShieldCheck } from 'lucide-react';
 import {
   getGetUcAdminSummaryQueryKey,
   setAuthTokenGetter,
@@ -41,11 +41,11 @@ function LaunchRequirement() {
     <main className="app-shell">
       <section className="requirement" aria-labelledby="launch-title">
         <div className="requirement-icon"><Gamepad2 size={22} aria-hidden="true" /></div>
-        <span className="eyebrow">Магазин PUBG Mobile UC</span>
+        <span className="eyebrow">SIMBA UC · PUBG MOBILE</span>
         <h1 id="launch-title">Откройте магазин в Telegram</h1>
         <p>
           В окне предпросмотра Replit показывается эта инструкция. Откройте чат с ботом, отправьте
-          /start и нажмите кнопку «Красивый каталог». Профиль и покупки доступны при запуске
+          /start и нажмите кнопку «Каталог UC». Профиль и покупки доступны при запуске
           Mini App из Telegram.
         </p>
       </section>
@@ -102,7 +102,7 @@ function StoreShell({ previewMode }: { previewMode: boolean }) {
     <div className="app-shell">
       <header className="topbar">
         <Link href="/" className="brand" data-testid="link-home">
-          <span className="brand-mark"><Sparkles size={19} aria-hidden="true" /></span>
+          <span className="brand-mark"><img src={`${import.meta.env.BASE_URL}images/simba-logo.webp`} alt="" /></span>
           <span>
             <span className="brand-title">SIMBA UC</span>
           <span className="brand-caption">PUBG Mobile</span>

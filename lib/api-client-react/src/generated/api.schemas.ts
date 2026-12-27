@@ -26,6 +26,8 @@ export interface UcProfile {
   displayName: string;
   /** @nullable */
   username: string | null;
+  /** @nullable */
+  photoUrl: string | null;
   totalUc: number;
   totalSpentRub: number;
   paidOrderCount: number;
@@ -37,6 +39,7 @@ export type UcOrderStatus = typeof UcOrderStatus[keyof typeof UcOrderStatus];
 export const UcOrderStatus = {
   pending: 'pending',
   paid: 'paid',
+  cancelled: 'cancelled',
 } as const;
 
 export interface UcOrder {
@@ -50,6 +53,7 @@ export interface UcOrder {
   ucAmount: number;
   priceRub: number;
   status: UcOrderStatus;
+  expiresAt: string;
   createdAt: string;
   /** @nullable */
   paidAt: string | null;
@@ -62,6 +66,22 @@ export interface UcOrderInput {
      * @maxLength 32
      */
   playerId: string;
+  verificationToken: string;
+}
+
+export interface UcPlayerLookupInput {
+  /**
+     * @minLength 6
+     * @maxLength 15
+     * @pattern ^[0-9]+$
+     */
+  playerId: string;
+}
+
+export interface UcPlayerLookupResult {
+  playerId: string;
+  nickname: string;
+  verificationToken: string;
 }
 
 export interface UcOrderCreated {
@@ -99,5 +119,6 @@ export type ListUcAdminOrdersStatus = typeof ListUcAdminOrdersStatus[keyof typeo
 export const ListUcAdminOrdersStatus = {
   pending: 'pending',
   paid: 'paid',
+  cancelled: 'cancelled',
 } as const;
 

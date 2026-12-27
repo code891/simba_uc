@@ -2,6 +2,7 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { initializeUcStore } from "./lib/ucStore";
 import { startTelegramBot } from "./lib/telegramBot";
+import { startOrderExpiryWorker } from "./lib/orderExpiry";
 
 const rawPort = process.env["PORT"];
 
@@ -26,6 +27,7 @@ app.listen(port, async (err) => {
   logger.info({ port }, "Server listening");
   try {
     await initializeUcStore();
+    startOrderExpiryWorker();
     startTelegramBot();
   } catch (error) {
     logger.error({ error }, "Could not initialize UC store");

@@ -14,6 +14,8 @@ const seedProducts = [
   { id: "uc-16200", ucAmount: 16200, priceRub: 8500, description: "", sortOrder: 70 },
 ];
 
+export const UC_ORDER_PAYMENT_WINDOW_MS = 15 * 60 * 1000;
+
 export async function initializeUcStore(): Promise<void> {
   await db.insert(ucProductsTable).values(seedProducts).onConflictDoNothing();
 }
@@ -51,7 +53,7 @@ export async function getUserOrders(telegramId: string): Promise<UcOrder[]> {
     .limit(50);
 }
 
-export async function getAdminOrders(status?: "pending" | "paid"): Promise<UcOrder[]> {
+export async function getAdminOrders(status?: "pending" | "paid" | "cancelled"): Promise<UcOrder[]> {
   const query = db.select().from(ucOrdersTable);
   return status
     ? query.where(eq(ucOrdersTable.status, status)).orderBy(desc(ucOrdersTable.createdAt)).limit(100)
@@ -91,9 +93,37 @@ export async function markOrderPaid(orderId: string): Promise<UcOrder | null> {
   const [order] = await db
     .update(ucOrdersTable)
     .set({ status: "paid", paidAt: new Date() })
+    .where(
+      and(
+        eq(ucOrdersTable.id, orderId),
+        eq(ucOrdersTable.status, "pending"),
+        sql`${ucOrdersTable.createdAt} > now() - interval '15 minutes'`,
+      ),
+    )
+    .returning();
+  return order ?? null;
+}
+
+export async function cancelPendingOrder(orderId: string): Promise<UcOrder | null> {
+  const [order] = await db
+    .update(ucOrdersTable)
+    .set({ status: "cancelled" })
     .where(and(eq(ucOrdersTable.id, orderId), eq(ucOrdersTable.status, "pending")))
     .returning();
   return order ?? null;
+}
+
+export async function expirePendingOrders(): Promise<UcOrder[]> {
+  return db
+    .update(ucOrdersTable)
+    .set({ status: "cancelled" })
+    .where(
+      and(
+        eq(ucOrdersTable.status, "pending"),
+        sql`${ucOrdersTable.createdAt} <= now() - interval '15 minutes'`,
+      ),
+    )
+    .returning();
 }
 
 export async function updateProduct(
@@ -142,6 +172,7 @@ export function serializeOrder(order: UcOrder) {
     ...order,
     createdAt: order.createdAt.toISOString(),
     paidAt: order.paidAt?.toISOString() ?? null,
+    expiresAt: new Date(order.createdAt.getTime() + UC_ORDER_PAYMENT_WINDOW_MS).toISOString(),
   };
 }
 
@@ -153,6 +184,7 @@ export function makeManagerLink(order: UcOrder): string {
     `Игрок: ${order.playerId}`,
     `Пакет: ${order.ucAmount} UC`,
     `Сумма: ${order.priceRub} ₽`,
+    "Срок оплаты: 15 минут.",
     `Покупатель: ${username}`,
   ].join("\n");
   return `https://t.me/ahonya?text=${encodeURIComponent(message)}`;

@@ -12,4 +12,5 @@ export type ListUcAdminOrdersStatus = typeof ListUcAdminOrdersStatus[keyof typeo
 export const ListUcAdminOrdersStatus = {
   pending: 'pending',
   paid: 'paid',
+  cancelled: 'cancelled',
 } as const;

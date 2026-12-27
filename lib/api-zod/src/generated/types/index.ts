@@ -14,6 +14,8 @@ export * from './ucOrder';
 export * from './ucOrderCreated';
 export * from './ucOrderInput';
 export * from './ucOrderStatus';
+export * from './ucPlayerLookupInput';
+export * from './ucPlayerLookupResult';
 export * from './ucProduct';
 export * from './ucProductUpdate';
 export * from './ucProfile';

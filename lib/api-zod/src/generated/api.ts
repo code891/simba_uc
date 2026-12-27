@@ -38,9 +38,31 @@ export const GetUcProfileResponse = zod.object({
   "telegramId": zod.string(),
   "displayName": zod.string(),
   "username": zod.string().nullable(),
+  "photoUrl": zod.string().nullable(),
   "totalUc": zod.int(),
   "totalSpentRub": zod.int(),
   "paidOrderCount": zod.int()
+})
+
+
+/**
+ * @summary Verify a PUBG Mobile player ID and return the nickname
+ */
+export const lookupUcPlayerBodyPlayerIdMin = 6;
+export const lookupUcPlayerBodyPlayerIdMax = 15;
+
+
+export const lookupUcPlayerBodyPlayerIdRegExp = new RegExp('^[0-9]+$');
+
+
+export const LookupUcPlayerBody = zod.object({
+  "playerId": zod.string().min(lookupUcPlayerBodyPlayerIdMin).max(lookupUcPlayerBodyPlayerIdMax).regex(lookupUcPlayerBodyPlayerIdRegExp)
+})
+
+export const LookupUcPlayerResponse = zod.object({
+  "playerId": zod.string(),
+  "nickname": zod.string(),
+  "verificationToken": zod.string()
 })
 
 
@@ -56,7 +78,8 @@ export const ListUcOrdersResponseItem = zod.object({
   "productId": zod.string(),
   "ucAmount": zod.int(),
   "priceRub": zod.int(),
-  "status": zod.enum(['pending', 'paid']),
+  "status": zod.enum(['pending', 'paid', 'cancelled']),
+  "expiresAt": zod.coerce.date(),
   "createdAt": zod.coerce.date(),
   "paidAt": zod.coerce.date().nullable()
 })
@@ -73,7 +96,8 @@ export const createUcOrderBodyPlayerIdMax = 32;
 
 export const CreateUcOrderBody = zod.object({
   "productId": zod.string(),
-  "playerId": zod.string().min(createUcOrderBodyPlayerIdMin).max(createUcOrderBodyPlayerIdMax)
+  "playerId": zod.string().min(createUcOrderBodyPlayerIdMin).max(createUcOrderBodyPlayerIdMax),
+  "verificationToken": zod.string()
 })
 
 export const CreateUcOrderResponse = zod.object({
@@ -86,7 +110,8 @@ export const CreateUcOrderResponse = zod.object({
   "productId": zod.string(),
   "ucAmount": zod.int(),
   "priceRub": zod.int(),
-  "status": zod.enum(['pending', 'paid']),
+  "status": zod.enum(['pending', 'paid', 'cancelled']),
+  "expiresAt": zod.coerce.date(),
   "createdAt": zod.coerce.date(),
   "paidAt": zod.coerce.date().nullable()
 }),
@@ -109,7 +134,7 @@ export const GetUcAdminSummaryResponse = zod.object({
  * @summary List all orders for the admin
  */
 export const ListUcAdminOrdersQueryParams = zod.object({
-  "status": zod.enum(['pending', 'paid']).optional()
+  "status": zod.enum(['pending', 'paid', 'cancelled']).optional()
 })
 
 export const ListUcAdminOrdersResponseItem = zod.object({
@@ -121,7 +146,8 @@ export const ListUcAdminOrdersResponseItem = zod.object({
   "productId": zod.string(),
   "ucAmount": zod.int(),
   "priceRub": zod.int(),
-  "status": zod.enum(['pending', 'paid']),
+  "status": zod.enum(['pending', 'paid', 'cancelled']),
+  "expiresAt": zod.coerce.date(),
   "createdAt": zod.coerce.date(),
   "paidAt": zod.coerce.date().nullable()
 })
@@ -159,7 +185,31 @@ export const MarkUcOrderPaidResponse = zod.object({
   "productId": zod.string(),
   "ucAmount": zod.int(),
   "priceRub": zod.int(),
-  "status": zod.enum(['pending', 'paid']),
+  "status": zod.enum(['pending', 'paid', 'cancelled']),
+  "expiresAt": zod.coerce.date(),
+  "createdAt": zod.coerce.date(),
+  "paidAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary Cancel a pending order as an administrator
+ */
+export const CancelUcOrderParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const CancelUcOrderResponse = zod.object({
+  "id": zod.string(),
+  "telegramId": zod.string(),
+  "displayName": zod.string(),
+  "username": zod.string().nullable(),
+  "playerId": zod.string(),
+  "productId": zod.string(),
+  "ucAmount": zod.int(),
+  "priceRub": zod.int(),
+  "status": zod.enum(['pending', 'paid', 'cancelled']),
+  "expiresAt": zod.coerce.date(),
   "createdAt": zod.coerce.date(),
   "paidAt": zod.coerce.date().nullable()
 })

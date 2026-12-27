@@ -31,6 +31,8 @@ import type {
   UcOrder,
   UcOrderCreated,
   UcOrderInput,
+  UcPlayerLookupInput,
+  UcPlayerLookupResult,
   UcProduct,
   UcProductUpdate,
   UcProfile
@@ -385,6 +387,78 @@ export function useGetUcProfile<TData = Awaited<ReturnType<typeof getUcProfile>>
 
 
 
+
+export const getLookupUcPlayerUrl = () => {
+
+
+
+
+  return `/api/uc/player-lookup`
+}
+
+/**
+ * @summary Verify a PUBG Mobile player ID and return the nickname
+ */
+export const lookupUcPlayer = async (ucPlayerLookupInput: UcPlayerLookupInput, options?: Parameters<typeof customFetch>[1]): Promise<UcPlayerLookupResult> => {
+
+  return customFetch<UcPlayerLookupResult>(getLookupUcPlayerUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(ucPlayerLookupInput)
+  }
+);}
+
+
+
+
+
+export const getLookupUcPlayerMutationKey = () => ['lookupUcPlayer'] as const;
+
+export const getLookupUcPlayerMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof lookupUcPlayer>>, TError,LookupUcPlayerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof lookupUcPlayer>>, TError,LookupUcPlayerMutationVariables, TContext> => {
+
+const mutationKey = getLookupUcPlayerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof lookupUcPlayer>>, LookupUcPlayerMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  lookupUcPlayer(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LookupUcPlayerMutationResult = NonNullable<Awaited<ReturnType<typeof lookupUcPlayer>>>
+    export type LookupUcPlayerMutationBody = BodyType<UcPlayerLookupInput>
+    export type LookupUcPlayerMutationError = ErrorType<void>
+    export type LookupUcPlayerMutationVariables = {data: BodyType<UcPlayerLookupInput>}
+
+    /** @summary Verify a PUBG Mobile player ID and return the nickname */
+export const useLookupUcPlayer = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof lookupUcPlayer>>, TError,LookupUcPlayerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof lookupUcPlayer>>,
+        TError,
+        LookupUcPlayerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLookupUcPlayerMutationOptions(options), queryClient);
+    }
 
 export const getListUcOrdersUrl = () => {
 
@@ -939,6 +1013,78 @@ export const useMarkUcOrderPaid = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getMarkUcOrderPaidMutationOptions(options), queryClient);
+    }
+
+export const getCancelUcOrderUrl = (id: string,) => {
+
+
+
+
+  return `/api/uc/admin/orders/${id}/cancel`
+}
+
+/**
+ * @summary Cancel a pending order as an administrator
+ */
+export const cancelUcOrder = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<UcOrder> => {
+
+  return customFetch<UcOrder>(getCancelUcOrderUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCancelUcOrderMutationKey = () => ['cancelUcOrder'] as const;
+
+export const getCancelUcOrderMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelUcOrder>>, TError,CancelUcOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelUcOrder>>, TError,CancelUcOrderMutationVariables, TContext> => {
+
+const mutationKey = getCancelUcOrderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelUcOrder>>, CancelUcOrderMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  cancelUcOrder(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelUcOrderMutationResult = NonNullable<Awaited<ReturnType<typeof cancelUcOrder>>>
+
+    export type CancelUcOrderMutationError = ErrorType<void>
+    export type CancelUcOrderMutationVariables = {id: string}
+
+    /** @summary Cancel a pending order as an administrator */
+export const useCancelUcOrder = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelUcOrder>>, TError,CancelUcOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cancelUcOrder>>,
+        TError,
+        CancelUcOrderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCancelUcOrderMutationOptions(options), queryClient);
     }
 
 export const getUpdateUcProductUrl = (id: string,) => {

@@ -12,4 +12,5 @@ export type UcOrderStatus = typeof UcOrderStatus[keyof typeof UcOrderStatus];
 export const UcOrderStatus = {
   pending: 'pending',
   paid: 'paid',
+  cancelled: 'cancelled',
 } as const;

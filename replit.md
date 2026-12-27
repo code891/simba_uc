@@ -11,6 +11,7 @@ Telegram shop SIMBA UC for PUBG Mobile with a Russian-ruble catalog, customer pr
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - Required secret: `TELEGRAM_BOT_TOKEN`
+- PUBG Mobile nickname lookup uses the `RANTEY_API_KEY` secret (or the existing `Rantey_check` secret name).
 - Required environment variable: `TELEGRAM_ADMIN_ID`
 - `DATABASE_URL` is provided by the workspace PostgreSQL database
 
@@ -25,7 +26,7 @@ Telegram shop SIMBA UC for PUBG Mobile with a Russian-ruble catalog, customer pr
 
 ## Where things live
 
-- `artifacts/api-server/src/lib/telegramBot.ts` — Telegram bot updates, catalog/profile commands, order notifications, and admin callbacks
+- `artifacts/api-server/src/lib/telegramBot.ts` — Mini App launcher, plain-text order notifications, and polling
 - `artifacts/api-server/src/routes/uc-store.ts` — UC catalog, profile, purchase history, order, and admin API
 - `artifacts/uc-market/src/` — Telegram Mini App catalog, profile, and admin interface
 - `lib/db/src/schema/uc-store.ts` — product and order tables
@@ -34,15 +35,18 @@ Telegram shop SIMBA UC for PUBG Mobile with a Russian-ruble catalog, customer pr
 ## Architecture decisions
 
 - Telegram Web App `initData` is verified server-side with the bot token; admin access is restricted by `TELEGRAM_ADMIN_ID`.
-- Order amounts and UC quantities are snapshotted at creation; only the administrator can atomically change a pending order to paid.
+- Order amounts and UC quantities are snapshotted at creation; only the administrator can atomically mark a pending order paid or cancel it.
+- Pending orders expire 15 minutes after creation. A database-backed status transition prevents late payment confirmation; the running VM worker catches up after restarts.
+- The bot exposes `/start` and the Telegram chat-menu launcher; catalog, profile, product editing, and order management live in the Mini App. Bot messages do not contain commerce or admin buttons.
 - The bot uses long polling and requires an always-running VM deployment. In development, Replit Preview shows the catalog and simulates orders without saving them; profiles, admin changes, and real orders require Telegram `initData`.
 - Telegram uploaded product photos are stored as Telegram file IDs; the bot can also accept HTTPS image URLs.
 
 ## Product
 
-- Customers browse packages, submit their PUBG Mobile player ID, contact `@ahonya` with a prefilled order, and view paid/pending history.
-- The administrator can edit prices, descriptions, photos, and visibility, review pending orders, and mark payments confirmed.
-- The 60 UC package starts without a price and cannot be ordered until the administrator sets one.
+- Customers verify a PUBG Mobile player ID through Rantey, confirm the returned nickname, contact `@ahonya` with a prefilled order and 15-minute payment deadline, and view order history with a countdown.
+- The administrator can edit prices, descriptions, photos, and visibility, review pending orders, mark payments confirmed, or cancel orders.
+- Catalog prices are editable in the Mini App admin panel; the 60 UC package price is also configurable there.
+- Cosmetic levels use lifetime paid UC: level 2 starts at 100 UC, level 3 at 600 UC, then each next level adds 1,000 UC through level 67 at 64,600 UC.
 
 ## User preferences
 
