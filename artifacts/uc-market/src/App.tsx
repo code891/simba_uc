@@ -41,12 +41,12 @@ function LaunchRequirement() {
     <main className="app-shell">
       <section className="requirement" aria-labelledby="launch-title">
         <div className="requirement-icon"><Gamepad2 size={22} aria-hidden="true" /></div>
-        <span className="eyebrow">A small shop, right inside Telegram</span>
-        <h1 id="launch-title">Open this shop in Telegram</h1>
+        <span className="eyebrow">Магазин PUBG Mobile UC</span>
+        <h1 id="launch-title">Откройте магазин в Telegram</h1>
         <p>
-          Your account and order history are securely provided by Telegram. Open this Mini App
-          from its Telegram chat to continue. This browser preview does not contain Telegram
-          launch data, so no account or purchases can be shown here.
+          В Replit Preview показывается только эта инструкция. Откройте чат с ботом, отправьте
+          /start и нажмите кнопку «Красивый каталог». Профиль и покупки доступны при запуске
+          Mini App из Telegram.
         </p>
       </section>
     </main>
