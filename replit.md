@@ -1,6 +1,6 @@
-# UC Market
+# SIMBA UC
 
-Telegram shop for PUBG Mobile UC with a Russian-ruble catalog, customer profiles and purchase history, order notifications, and administrator tools.
+Telegram shop SIMBA UC for PUBG Mobile with a Russian-ruble catalog, customer profiles and purchase history, order notifications, and administrator tools.
 
 ## Run & Operate
 

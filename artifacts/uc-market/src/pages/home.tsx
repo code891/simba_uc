@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Check, CircleHelp, Copy, Gem, LockKeyhole, RefreshCw } from 'lucide-react';
+import { ArrowRight, Check, CircleHelp, Copy, Gem, RefreshCw } from 'lucide-react';
 import {
   getGetUcProfileQueryKey,
   getListUcOrdersQueryKey,
@@ -12,6 +12,16 @@ import {
 const rubles = (value: number) =>
   new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(value) + ' ₽';
 
+const defaultProductImages: Record<number, string> = {
+  60: `${import.meta.env.BASE_URL}products/60.webp`,
+  325: `${import.meta.env.BASE_URL}products/325.webp`,
+  660: `${import.meta.env.BASE_URL}products/660.webp`,
+  1800: `${import.meta.env.BASE_URL}products/1800.webp`,
+  3850: `${import.meta.env.BASE_URL}products/3850.webp`,
+  8100: `${import.meta.env.BASE_URL}products/8100.webp`,
+  16200: `${import.meta.env.BASE_URL}products/16200.webp`,
+};
+
 function ProductCard({
   product,
   selected,
@@ -21,12 +31,14 @@ function ProductCard({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const imageUrl = product.imageUrl ?? defaultProductImages[product.ucAmount];
+
   return (
     <article className={`product-card${selected ? ' selected' : ''}`} data-testid={`card-product-${product.id}`}>
       <div className="product-art">
-        {product.imageUrl ? (
+        {imageUrl ? (
           <img
-            src={product.imageUrl}
+            src={imageUrl}
             alt={`Пакет ${product.ucAmount} UC`}
             onError={(event) => { event.currentTarget.style.display = 'none'; }}
           />
@@ -122,20 +134,10 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
     <main className="content">
       <section className="hero" aria-labelledby="catalog-title">
         <div className="hero-copy">
-            <span className="eyebrow">PUBG MOBILE · UC</span>
+          <span className="eyebrow">PUBG MOBILE · UC</span>
           <h1 id="catalog-title">Пополните UC к следующей игре</h1>
           <p>Выберите пакет, укажите игровой ID и оформите заказ у менеджера. Цена известна заранее.</p>
         </div>
-        <aside className="hero-note" aria-label="Как оформить заказ">
-          <div className="note-top">
-            <span className="note-label">Понятные цены и помощь менеджера</span>
-            <span className="note-icon"><LockKeyhole size={18} aria-hidden="true" /></span>
-          </div>
-          <div>
-            <h2>Без скрытых доплат</h2>
-            <p>Сумма известна до оформления заказа. Детали пополнения подтвердит менеджер в чате.</p>
-          </div>
-        </aside>
       </section>
 
       <div className="section-heading">
@@ -241,7 +243,7 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
       </section>
 
       <footer className="page-footer">
-        <span>Магазин UC для PUBG Mobile</span>
+        <span>SIMBA UC · магазин UC для PUBG Mobile</span>
         <span>03 / 03 · История заказов — в профиле</span>
       </footer>
     </main>

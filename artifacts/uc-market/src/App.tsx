@@ -104,7 +104,7 @@ function StoreShell({ previewMode }: { previewMode: boolean }) {
         <Link href="/" className="brand" data-testid="link-home">
           <span className="brand-mark"><Sparkles size={19} aria-hidden="true" /></span>
           <span>
-            <span className="brand-title">Магазин UC</span>
+            <span className="brand-title">SIMBA UC</span>
           <span className="brand-caption">PUBG Mobile</span>
           </span>
         </Link>

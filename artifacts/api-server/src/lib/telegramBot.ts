@@ -430,8 +430,8 @@ async function handleMessage(message: TelegramMessage): Promise<void> {
     await sendText(
       chatId,
       miniAppUrl
-        ? "Добро пожаловать в UC Market. Выберите каталог или откройте красивый каталог Mini App."
-        : "Добро пожаловать в UC Market. Выберите UC в каталоге, затем отправьте игровой ID PUBG Mobile.",
+        ? "Добро пожаловать в SIMBA UC. Выберите каталог или откройте красивый каталог Mini App."
+        : "Добро пожаловать в SIMBA UC. Выберите UC в каталоге, затем отправьте игровой ID PUBG Mobile.",
       mainKeyboard(user.id),
     );
     return;
