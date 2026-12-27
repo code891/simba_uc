@@ -5,8 +5,7 @@ const VERIFICATION_TTL_MS = 5 * 60 * 1000;
 type RanteyResponse = {
   success?: boolean;
   data?: { id?: string | number; username?: string };
-  error?: string;
-  message?: string;
+  error?: { code?: string; message?: string };
 };
 
 type VerificationClaims = {
@@ -42,9 +41,9 @@ export async function lookupPubgMobileNickname(playerId: string): Promise<string
 
   let response: Response;
   try {
-    response = await fetch(`https://api.rantey.com/v1/pubgm2/${encodeURIComponent(playerId)}`, {
+    response = await fetch(`https://api.rantey.com/v1/pubgm/${encodeURIComponent(playerId)}`, {
       headers: { "X-Api-Key": apiKey, accept: "application/json" },
-      signal: AbortSignal.timeout(8_000),
+      signal: AbortSignal.timeout(20_000),
     });
   } catch {
     throw new PlayerLookupError("Player lookup is temporarily unavailable", 503);
@@ -64,14 +63,11 @@ export async function lookupPubgMobileNickname(playerId: string): Promise<string
     throw new PlayerLookupError("Player ID was not found", 404);
   }
   if (!response.ok) {
-    throw new PlayerLookupError("Player lookup is temporarily unavailable", 503);
+    const code = payload.error?.code ?? "UNKNOWN";
+    throw new PlayerLookupError(`Rantey returned ${response.status} ${code}`, 503);
   }
 
   if (payload.success !== true || !payload.data) {
-    const providerMessage = `${payload.error ?? ""} ${payload.message ?? ""}`.toLowerCase();
-    if (/not found|not exist|unknown player|no player/.test(providerMessage)) {
-      throw new PlayerLookupError("Player ID was not found", 404);
-    }
     throw new PlayerLookupError("Player ID could not be verified", 503);
   }
 

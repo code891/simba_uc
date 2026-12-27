@@ -156,7 +156,8 @@ router.post("/uc/player-lookup", requireTelegramUser, async (req, res): Promise<
     res.json(LookupUcPlayerResponse.parse(result));
   } catch (error) {
     const status = error instanceof PlayerLookupError ? error.status : 503;
-    req.log.warn({ status }, "PUBG Mobile player lookup failed");
+    const reason = error instanceof PlayerLookupError ? error.message : "Unexpected error";
+    req.log.warn({ status, reason }, "PUBG Mobile player lookup failed");
     const message =
       status === 404
         ? "Игрок с таким ID не найден. Проверьте ID в игре."
