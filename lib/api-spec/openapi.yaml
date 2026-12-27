@@ -3,20 +3,21 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Telegram UC store API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: uc-store
+    description: PUBG Mobile UC catalog, customer account, orders, and administration
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +25,308 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /uc/products:
+    get:
+      operationId: listUcProducts
+      tags: [uc-store]
+      summary: List active UC products
+      responses:
+        "200":
+          description: Product catalog
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UcProduct"
+  /uc/profile:
+    get:
+      operationId: getUcProfile
+      tags: [uc-store]
+      summary: Get the authenticated Telegram user's profile
+      security:
+        - TelegramWebAppAuth: []
+      responses:
+        "200":
+          description: Profile and paid purchase totals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UcProfile"
+        "401":
+          description: Telegram Web App authentication is missing or invalid
+  /uc/orders:
+    get:
+      operationId: listUcOrders
+      tags: [uc-store]
+      summary: List the authenticated user's order history
+      security:
+        - TelegramWebAppAuth: []
+      responses:
+        "200":
+          description: Recent orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UcOrder"
+        "401":
+          description: Telegram Web App authentication is missing or invalid
+    post:
+      operationId: createUcOrder
+      tags: [uc-store]
+      summary: Create a pending order and prepare a manager chat link
+      security:
+        - TelegramWebAppAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UcOrderInput"
+      responses:
+        "201":
+          description: Pending order created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UcOrderCreated"
+        "400":
+          description: Invalid input or product price is not configured
+        "401":
+          description: Telegram Web App authentication is missing or invalid
+  /uc/admin/summary:
+    get:
+      operationId: getUcAdminSummary
+      tags: [uc-store]
+      summary: Read sales totals and pending order count
+      security:
+        - TelegramWebAppAuth: []
+      responses:
+        "200":
+          description: Admin dashboard totals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UcAdminSummary"
+        "403":
+          description: Telegram user is not an administrator
+  /uc/admin/orders:
+    get:
+      operationId: listUcAdminOrders
+      tags: [uc-store]
+      summary: List all orders for the admin
+      security:
+        - TelegramWebAppAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [pending, paid]
+      responses:
+        "200":
+          description: Orders sorted newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UcOrder"
+        "403":
+          description: Telegram user is not an administrator
+  /uc/admin/products:
+    get:
+      operationId: listUcAdminProducts
+      tags: [uc-store]
+      summary: List all products including hidden ones for administration
+      security:
+        - TelegramWebAppAuth: []
+      responses:
+        "200":
+          description: Product list for admin
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UcProduct"
+        "403":
+          description: Telegram user is not an administrator
+  /uc/admin/orders/{id}/paid:
+    post:
+      operationId: markUcOrderPaid
+      tags: [uc-store]
+      summary: Mark a pending order as paid once
+      security:
+        - TelegramWebAppAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UcOrder"
+        "404":
+          description: Order does not exist or was already paid
+        "403":
+          description: Telegram user is not an administrator
+  /uc/admin/products/{id}:
+    patch:
+      operationId: updateUcProduct
+      tags: [uc-store]
+      summary: Update an item's price, description, photo URL, or visibility
+      security:
+        - TelegramWebAppAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UcProductUpdate"
+      responses:
+        "200":
+          description: Updated product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UcProduct"
+        "404":
+          description: Product does not exist
+        "403":
+          description: Telegram user is not an administrator
 components:
+  securitySchemes:
+    TelegramWebAppAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Telegram Web App initData
   schemas:
     HealthStatus:
       type: object
       properties:
         status:
           type: string
-      required:
-        - status
-
+      required: [status]
+    UcProduct:
+      type: object
+      properties:
+        id:
+          type: string
+        ucAmount:
+          type: integer
+        priceRub:
+          type: [integer, "null"]
+        description:
+          type: string
+        imageUrl:
+          type: [string, "null"]
+        active:
+          type: boolean
+        sortOrder:
+          type: integer
+      required: [id, ucAmount, priceRub, description, imageUrl, active, sortOrder]
+    UcProfile:
+      type: object
+      properties:
+        telegramId:
+          type: string
+        displayName:
+          type: string
+        username:
+          type: [string, "null"]
+        totalUc:
+          type: integer
+        totalSpentRub:
+          type: integer
+        paidOrderCount:
+          type: integer
+      required: [telegramId, displayName, username, totalUc, totalSpentRub, paidOrderCount]
+    UcOrder:
+      type: object
+      properties:
+        id:
+          type: string
+        telegramId:
+          type: string
+        displayName:
+          type: string
+        username:
+          type: [string, "null"]
+        playerId:
+          type: string
+        productId:
+          type: string
+        ucAmount:
+          type: integer
+        priceRub:
+          type: integer
+        status:
+          type: string
+          enum: [pending, paid]
+        createdAt:
+          type: string
+          format: date-time
+        paidAt:
+          type: [string, "null"]
+          format: date-time
+      required: [id, telegramId, displayName, username, playerId, productId, ucAmount, priceRub, status, createdAt, paidAt]
+    UcOrderInput:
+      type: object
+      properties:
+        productId:
+          type: string
+        playerId:
+          type: string
+          minLength: 3
+          maxLength: 32
+      required: [productId, playerId]
+    UcOrderCreated:
+      type: object
+      properties:
+        order:
+          $ref: "#/components/schemas/UcOrder"
+        managerLink:
+          type: string
+          format: uri
+      required: [order, managerLink]
+    UcProductUpdate:
+      type: object
+      properties:
+        priceRub:
+          type: [integer, "null"]
+          minimum: 0
+        description:
+          type: string
+          maxLength: 500
+        imageUrl:
+          type: [string, "null"]
+          format: uri
+        active:
+          type: boolean
+    UcAdminSummary:
+      type: object
+      properties:
+        pendingOrders:
+          type: integer
+        paidOrders:
+          type: integer
+        totalRevenueRub:
+          type: integer
+        totalUcSold:
+          type: integer
+      required: [pendingOrders, paidOrders, totalRevenueRub, totalUcSold]

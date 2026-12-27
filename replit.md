@@ -1,15 +1,18 @@
-# [Project name]
+# UC Market
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+Telegram shop for PUBG Mobile UC with a Russian-ruble catalog, customer profiles and purchase history, order notifications, and administrator tools.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/api-server run dev` — run the API and Telegram bot (port 8080)
+- `pnpm --filter @workspace/uc-market run dev` — run the Telegram Mini App frontend
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- Required secret: `TELEGRAM_BOT_TOKEN`
+- Required environment variable: `TELEGRAM_ADMIN_ID`
+- `DATABASE_URL` is provided by the workspace PostgreSQL database
 
 ## Stack
 
@@ -22,23 +25,33 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/api-server/src/lib/telegramBot.ts` — Telegram bot updates, catalog/profile commands, order notifications, and admin callbacks
+- `artifacts/api-server/src/routes/uc-store.ts` — UC catalog, profile, purchase history, order, and admin API
+- `artifacts/uc-market/src/` — Telegram Mini App catalog, profile, and admin interface
+- `lib/db/src/schema/uc-store.ts` — product and order tables
+- `lib/api-spec/openapi.yaml` — API contract; generated hooks and validators live in `lib/api-client-react` and `lib/api-zod`
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Telegram Web App `initData` is verified server-side with the bot token; admin access is restricted by `TELEGRAM_ADMIN_ID`.
+- Order amounts and UC quantities are snapshotted at creation; only the administrator can atomically change a pending order to paid.
+- The bot uses long polling and requires an always-running VM deployment; the Mini App opens from the published project domain.
+- Telegram uploaded product photos are stored as Telegram file IDs; the bot can also accept HTTPS image URLs.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Customers browse packages, submit their PUBG Mobile player ID, contact `@ahonya` with a prefilled order, and view paid/pending history.
+- The administrator can edit prices, descriptions, photos, and visibility, review pending orders, and mark payments confirmed.
+- The 60 UC package starts without a price and cannot be ordered until the administrator sets one.
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- The Mini App should use a soft pink/peach palette with subtle animation and Russian-ruble pricing.
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Customers must open the bot and send `/start` before Telegram allows the bot to send them direct order/payment notifications.
+- The buyer must tap the prefilled `@ahonya` link and send the message; Telegram does not let the bot send a message on the buyer's behalf.
 
 ## Pointers
 

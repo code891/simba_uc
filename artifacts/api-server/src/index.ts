@@ -1,5 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { initializeUcStore } from "./lib/ucStore";
+import { startTelegramBot } from "./lib/telegramBot";
 
 const rawPort = process.env["PORT"];
 
@@ -15,11 +17,18 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-app.listen(port, (err) => {
+app.listen(port, async (err) => {
   if (err) {
     logger.error({ err }, "Error listening on port");
     process.exit(1);
   }
 
   logger.info({ port }, "Server listening");
+  try {
+    await initializeUcStore();
+    startTelegramBot();
+  } catch (error) {
+    logger.error({ error }, "Could not initialize UC store");
+    process.exit(1);
+  }
 });

@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "UC Market"
+description = "Telegram Mini App for purchasing PUBG Mobile UC in Russian rubles, with a product catalog, buyer profile and purchase history, plus an admin surface for product settings."
+version = "1.0.0"
+id = "artifacts/uc-market"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18212
+
+[services.development]
+run = "pnpm --filter @workspace/uc-market run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/uc-market", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/uc-market/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18212"
+BASE_PATH = "/"

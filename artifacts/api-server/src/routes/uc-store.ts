@@ -1,0 +1,254 @@
+import { Router, type IRouter } from "express";
+import { eq } from "drizzle-orm";
+import {
+  CreateUcOrderBody,
+  GetUcAdminSummaryResponse,
+  GetUcProfileResponse,
+  ListUcAdminOrdersQueryParams,
+  ListUcAdminOrdersResponse,
+  ListUcAdminProductsResponse,
+  ListUcOrdersResponse,
+  ListUcProductsResponse,
+  MarkUcOrderPaidParams,
+  MarkUcOrderPaidResponse,
+  UpdateUcProductBody,
+  UpdateUcProductParams,
+  UpdateUcProductResponse,
+  CreateUcOrderResponse,
+} from "@workspace/api-zod";
+import { db, ucOrdersTable, ucProductsTable } from "@workspace/db";
+import { logger } from "../lib/logger";
+import { requireTelegramAdmin, requireTelegramUser } from "../lib/telegramAuth";
+import {
+  createPendingOrder,
+  getActiveProducts,
+  getAdminOrders,
+  getAdminSummary,
+  getAllProducts,
+  getProfile,
+  getUserOrders,
+  makeManagerLink,
+  markOrderPaid,
+  serializeOrder,
+  serializeProduct,
+  updateProduct,
+} from "../lib/ucStore";
+import { notifyAdminOrder, notifyPaidOrder } from "../lib/telegramBot";
+
+const router: IRouter = Router();
+
+router.get("/uc/products", async (_req, res): Promise<void> => {
+  const products = await getActiveProducts();
+  res.json(ListUcProductsResponse.parse(products.map(serializeProduct)));
+});
+
+router.get("/uc/products/:id/image", async (req, res): Promise<void> => {
+  const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const [product] = await db
+    .select({ imageUrl: ucProductsTable.imageUrl })
+    .from(ucProductsTable)
+    .where(eq(ucProductsTable.id, rawId))
+    .limit(1);
+  const storedImage = product?.imageUrl;
+  if (!storedImage?.startsWith("tgfile:")) {
+    res.status(404).send("Image not found");
+    return;
+  }
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) {
+    res.status(503).send("Telegram image delivery is not configured");
+    return;
+  }
+
+  try {
+    const fileId = storedImage.slice("tgfile:".length);
+    const fileResponse = await fetch(`https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(fileId)}`);
+    const fileResult = (await fileResponse.json()) as {
+      ok: boolean;
+      result?: { file_path?: string };
+    };
+    const filePath = fileResult.result?.file_path;
+    if (!fileResponse.ok || !fileResult.ok || !filePath) {
+      res.status(502).send("Could not load product image");
+      return;
+    }
+    const imageResponse = await fetch(`https://api.telegram.org/file/bot${token}/${filePath}`);
+    if (!imageResponse.ok) {
+      res.status(502).send("Could not load product image");
+      return;
+    }
+    const imageBytes = Buffer.from(await imageResponse.arrayBuffer());
+    res
+      .set("Content-Type", imageResponse.headers.get("content-type") ?? "image/jpeg")
+      .set("Cache-Control", "public, max-age=3600")
+      .send(imageBytes);
+  } catch (error) {
+    req.log.warn(
+      { error: error instanceof Error ? error.message : String(error) },
+      "Could not proxy Telegram product image",
+    );
+    res.status(502).send("Could not load product image");
+  }
+});
+
+router.get("/uc/profile", requireTelegramUser, async (req, res): Promise<void> => {
+  const user = req.telegramUser;
+  if (!user) {
+    res.status(401).json({ error: "Telegram user is required" });
+    return;
+  }
+  const totals = await getProfile(user.id);
+  const data = {
+    telegramId: user.id,
+    displayName: [user.firstName, user.lastName].filter(Boolean).join(" "),
+    username: user.username ?? null,
+    totalUc: Number(totals.totalUc),
+    totalSpentRub: Number(totals.totalSpentRub),
+    paidOrderCount: Number(totals.paidOrderCount),
+  };
+  res.json(GetUcProfileResponse.parse(data));
+});
+
+router.get("/uc/orders", requireTelegramUser, async (req, res): Promise<void> => {
+  const user = req.telegramUser;
+  if (!user) {
+    res.status(401).json({ error: "Telegram user is required" });
+    return;
+  }
+  const orders = await getUserOrders(user.id);
+  res.json(ListUcOrdersResponse.parse(orders.map(serializeOrder)));
+});
+
+router.post("/uc/orders", requireTelegramUser, async (req, res): Promise<void> => {
+  const parsed = CreateUcOrderBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const user = req.telegramUser;
+  if (!user) {
+    res.status(401).json({ error: "Telegram user is required" });
+    return;
+  }
+
+  const created = await createPendingOrder(user, parsed.data.productId, parsed.data.playerId);
+  if (!created) {
+    res.status(400).json({ error: "The product is unavailable or its price is not set" });
+    return;
+  }
+  void notifyAdminOrder(created.order);
+  const response = {
+    order: serializeOrder(created.order),
+    managerLink: makeManagerLink(created.order),
+  };
+  res.status(201).json(CreateUcOrderResponse.parse(response));
+});
+
+router.get(
+  "/uc/admin/summary",
+  requireTelegramUser,
+  requireTelegramAdmin,
+  async (_req, res): Promise<void> => {
+    const summary = await getAdminSummary();
+    res.json(GetUcAdminSummaryResponse.parse(summary));
+  },
+);
+
+router.get(
+  "/uc/admin/orders",
+  requireTelegramUser,
+  requireTelegramAdmin,
+  async (req, res): Promise<void> => {
+    const query = ListUcAdminOrdersQueryParams.safeParse(req.query);
+    if (!query.success) {
+      res.status(400).json({ error: query.error.message });
+      return;
+    }
+    const orders = await getAdminOrders(query.data.status);
+    res.json(ListUcAdminOrdersResponse.parse(orders.map(serializeOrder)));
+  },
+);
+
+router.get(
+  "/uc/admin/products",
+  requireTelegramUser,
+  requireTelegramAdmin,
+  async (_req, res): Promise<void> => {
+    const products = await getAllProducts();
+    res.json(ListUcAdminProductsResponse.parse(products.map(serializeProduct)));
+  },
+);
+
+router.post(
+  "/uc/admin/orders/:id/paid",
+  requireTelegramUser,
+  requireTelegramAdmin,
+  async (req, res): Promise<void> => {
+    const params = MarkUcOrderPaidParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const order = await markOrderPaid(params.data.id);
+    if (!order) {
+      res.status(404).json({ error: "Order does not exist or was already paid" });
+      return;
+    }
+    void notifyPaidOrder(order).catch((error) =>
+      logger.warn(
+        { error: error instanceof Error ? error.message : String(error) },
+        "Could not notify buyer about paid order",
+      ),
+    );
+    res.json(MarkUcOrderPaidResponse.parse(serializeOrder(order)));
+  },
+);
+
+router.patch(
+  "/uc/admin/products/:id",
+  requireTelegramUser,
+  requireTelegramAdmin,
+  async (req, res): Promise<void> => {
+    const params = UpdateUcProductParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    const parsed = UpdateUcProductBody.safeParse(req.body);
+    if (!parsed.success || Object.keys(req.body as object).length === 0) {
+      res.status(400).json({ error: parsed.success ? "At least one field must be updated" : parsed.error.message });
+      return;
+    }
+    const values = { ...parsed.data };
+    if (values.priceRub !== undefined && values.priceRub !== null && values.priceRub <= 0) {
+      res.status(400).json({ error: "Price must be a positive number of rubles" });
+      return;
+    }
+    if (values.imageUrl) {
+      try {
+        const imageUrl = new URL(values.imageUrl);
+        if (imageUrl.protocol !== "https:") throw new Error("HTTPS is required");
+      } catch {
+        const currentProxy = `/api/uc/products/${encodeURIComponent(params.data.id)}/image`;
+        const [current] = await db
+          .select({ imageUrl: ucProductsTable.imageUrl })
+          .from(ucProductsTable)
+          .where(eq(ucProductsTable.id, params.data.id))
+          .limit(1);
+        if (values.imageUrl !== currentProxy || !current?.imageUrl?.startsWith("tgfile:")) {
+          res.status(400).json({ error: "Product image must use a secure HTTPS URL" });
+          return;
+        }
+        delete values.imageUrl;
+      }
+    }
+    const product = await updateProduct(params.data.id, values);
+    if (!product) {
+      res.status(404).json({ error: "Product does not exist" });
+      return;
+    }
+    res.json(UpdateUcProductResponse.parse(serializeProduct(product)));
+  },
+);
+
+export default router;
