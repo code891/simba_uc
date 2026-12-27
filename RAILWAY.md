@@ -14,6 +14,7 @@ The Railway service runs the storefront, API, Telegram bot, and order-expiry wor
    | `TELEGRAM_BOT_TOKEN` | Telegram bot authentication and Web App `initData` verification |
    | `TELEGRAM_ADMIN_ID` | Telegram account allowed to use the admin panel |
    | `RANTEY_API_KEY` | PUBG Mobile nickname lookup; `Rantey_check` is also accepted |
+   | `SESSION_SECRET` | Signs short-lived PUBG player-verification tokens |
    | `APP_URL` | Public HTTPS Railway domain used for the Telegram Mini App button |
    | `TELEGRAM_POLLING_ENABLED` | Set to `true` on Railway so this service receives bot updates |
 
