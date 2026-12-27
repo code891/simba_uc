@@ -44,7 +44,7 @@ function LaunchRequirement() {
         <span className="eyebrow">Магазин PUBG Mobile UC</span>
         <h1 id="launch-title">Откройте магазин в Telegram</h1>
         <p>
-          В Replit Preview показывается только эта инструкция. Откройте чат с ботом, отправьте
+          В окне предпросмотра Replit показывается эта инструкция. Откройте чат с ботом, отправьте
           /start и нажмите кнопку «Красивый каталог». Профиль и покупки доступны при запуске
           Mini App из Telegram.
         </p>
@@ -76,7 +76,7 @@ function NavLink({
   );
 }
 
-function StoreShell() {
+function StoreShell({ previewMode }: { previewMode: boolean }) {
   const [location] = useLocation();
   const initData = readTelegramInitData();
   const adminAccess = useGetUcAdminSummary({
@@ -95,7 +95,7 @@ function StoreShell() {
     }
   }, [initData]);
 
-  if (!initData) return <LaunchRequirement />;
+  if (!initData && !previewMode) return <LaunchRequirement />;
   const adminConfirmed = Boolean(adminAccess.data) && !adminAccess.isError;
 
   return (
@@ -104,30 +104,39 @@ function StoreShell() {
         <Link href="/" className="brand" data-testid="link-home">
           <span className="brand-mark"><Sparkles size={19} aria-hidden="true" /></span>
           <span>
-            <span className="brand-title">Peach Drop</span>
-            <span className="brand-caption">UC, without the fuss</span>
+            <span className="brand-title">Магазин UC</span>
+          <span className="brand-caption">PUBG Mobile</span>
           </span>
         </Link>
-        <nav className="nav-links" aria-label="Main navigation">
+        <nav className="nav-links" aria-label="Основная навигация">
           <NavLink href="/" active={location === '/'} testId="link-catalog">
-            <Gamepad2 size={16} aria-hidden="true" /> Shop
+            <Gamepad2 size={16} aria-hidden="true" /> Каталог
           </NavLink>
           <NavLink href="/profile" active={location === '/profile'} testId="link-profile">
-            <CircleUserRound size={16} aria-hidden="true" /> Profile
+            <CircleUserRound size={16} aria-hidden="true" /> Профиль
           </NavLink>
-          {adminConfirmed && (
+          {(adminConfirmed || previewMode) && (
             <NavLink href="/admin" active={location === '/admin'} testId="link-admin">
-              <ShieldCheck size={16} aria-hidden="true" /> Admin
+              <ShieldCheck size={16} aria-hidden="true" /> Админ
             </NavLink>
           )}
         </nav>
       </header>
+      {previewMode && (
+        <div className="preview-banner" role="status" data-testid="status-preview-mode">
+          Предпросмотр · заказы не сохраняются
+        </div>
+      )}
       <RoutedErrorBoundary>
         <Switch>
-          <Route path="/" component={HomePage} />
-          <Route path="/profile" component={ProfilePage} />
+          <Route path="/">
+            <HomePage previewMode={previewMode} />
+          </Route>
+          <Route path="/profile">
+            <ProfilePage previewMode={previewMode} />
+          </Route>
           <Route path="/admin">
-            <AdminPage confirmed={adminConfirmed} loading={adminAccess.isLoading} />
+            <AdminPage confirmed={adminConfirmed} loading={adminAccess.isLoading} previewMode={previewMode} />
           </Route>
           <Route component={NotFound} />
         </Switch>
@@ -150,7 +159,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-          {hasInitData ? <StoreShell /> : <LaunchRequirement />}
+          {hasInitData ? <StoreShell previewMode={false} /> : import.meta.env.DEV ? <StoreShell previewMode /> : <LaunchRequirement />}
         </WouterRouter>
         <Toaster />
       </TooltipProvider>

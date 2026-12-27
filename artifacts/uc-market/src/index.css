@@ -337,3 +337,20 @@
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important; }
 }
+
+.preview-banner {
+  width: min(1180px, calc(100% - 48px));
+  margin: 14px auto 0;
+  padding: 10px 14px;
+  border: 1px solid hsl(var(--primary) / .2);
+  border-radius: 12px;
+  background: hsl(var(--accent) / .65);
+  color: hsl(var(--primary));
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .preview-banner { width: calc(100% - 28px); }
+}

@@ -55,10 +55,10 @@ function ProductEditor({
   return (
     <article className="admin-product" data-testid={`admin-product-${product.id}`}>
       <div>
-        <div className="admin-product-title">{product.ucAmount.toLocaleString('ru-RU')} UC</div>
-        <div className="order-detail" style={{ marginTop: 6 }}>{product.active ? 'Visible in shop' : 'Hidden from shop'}</div>
+      <div className="admin-product-title">{product.ucAmount.toLocaleString('ru-RU')} UC</div>
+        <div className="order-detail" style={{ marginTop: 6 }}>{product.active ? 'Виден в каталоге' : 'Скрыт из каталога'}</div>
         {product.imageUrl ? (
-          <img src={product.imageUrl} alt={`${product.ucAmount} UC product`} style={{ width: 104, height: 62, objectFit: 'cover', borderRadius: 11, marginTop: 10 }} />
+            <img src={product.imageUrl} alt={`Пакет ${product.ucAmount} UC`} style={{ width: 104, height: 62, objectFit: 'cover', borderRadius: 11, marginTop: 10 }} />
         ) : (
           <div style={{ width: 104, height: 62, borderRadius: 11, marginTop: 10, display: 'grid', placeItems: 'center', color: 'hsl(var(--muted-foreground))', background: 'hsl(var(--muted))' }}>
             <ImagePlus size={18} aria-hidden="true" />
@@ -68,7 +68,7 @@ function ProductEditor({
       <form onSubmit={submit}>
         <div className="admin-edit-grid">
           <div>
-            <label htmlFor={`price-${product.id}`}>Price, RUB</label>
+            <label htmlFor={`price-${product.id}`}>Цена, ₽</label>
             <input
               id={`price-${product.id}`}
               className="text-input"
@@ -76,13 +76,13 @@ function ProductEditor({
               min="0"
               step="0.01"
               value={draft.price}
-              placeholder="Not set"
+              placeholder="Не указана"
               onChange={(event) => setDraft((current) => ({ ...current, price: event.target.value }))}
               data-testid={`input-product-price-${product.id}`}
             />
           </div>
           <div>
-            <label htmlFor={`description-${product.id}`}>Description</label>
+            <label htmlFor={`description-${product.id}`}>Описание</label>
             <input
               id={`description-${product.id}`}
               className="text-input"
@@ -93,7 +93,7 @@ function ProductEditor({
             />
           </div>
           <div>
-            <label htmlFor={`image-${product.id}`}>Product photo URL</label>
+            <label htmlFor={`image-${product.id}`}>Ссылка на фото</label>
             <input
               id={`image-${product.id}`}
               className="text-input"
@@ -105,7 +105,7 @@ function ProductEditor({
             />
           </div>
           <button className="small-button" type="submit" disabled={saving || (draft.price !== '' && Number(draft.price) < 0)} data-testid={`button-save-product-${product.id}`}>
-            <Save size={13} /> {saving ? 'Saving' : 'Save'}
+            <Save size={13} /> {saving ? 'Сохраняем' : 'Сохранить'}
           </button>
         </div>
         <label className="toggle-wrap" style={{ marginTop: 13 }}>
@@ -117,14 +117,14 @@ function ProductEditor({
             aria-label={`Show ${product.ucAmount} UC in shop`}
             data-testid={`toggle-product-active-${product.id}`}
           />
-          Visible in shop
+          Показывать в каталоге
         </label>
       </form>
     </article>
   );
 }
 
-export default function AdminPage({ confirmed, loading }: { confirmed: boolean; loading: boolean }) {
+export default function AdminPage({ confirmed, loading, previewMode = false }: { confirmed: boolean; loading: boolean; previewMode?: boolean }) {
   const queryClient = useQueryClient();
   const summary = useGetUcAdminSummary({
     query: {
@@ -152,6 +152,20 @@ export default function AdminPage({ confirmed, loading }: { confirmed: boolean; 
   const updateProduct = useUpdateUcProduct();
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
+  if (previewMode) {
+    return (
+      <main className="content">
+        <div className="page-title">
+          <div><span className="eyebrow">Управление магазином</span><h1>Админ-панель</h1></div>
+        </div>
+        <div className="state-card">
+          <strong>Редактирование доступно в Telegram.</strong>
+          <p>В предпросмотре в браузере админ-действия отключены. Откройте бота от имени администратора, чтобы менять каталог и подтверждать оплату.</p>
+        </div>
+      </main>
+    );
+  }
+
   const invalidateAdminData = () => {
     void queryClient.invalidateQueries({ queryKey: getGetUcAdminSummaryQueryKey() });
     void queryClient.invalidateQueries({ queryKey: getListUcAdminOrdersQueryKey(pendingParams) });
@@ -164,7 +178,7 @@ export default function AdminPage({ confirmed, loading }: { confirmed: boolean; 
   const saveProduct = (id: string, draft: ProductDraft) => {
     const price = draft.price.trim() === '' ? null : Number(draft.price);
     if (price !== null && !Number.isFinite(price)) {
-      setFeedback({ kind: 'error', text: 'Enter a valid price or leave the price field empty.' });
+      setFeedback({ kind: 'error', text: 'Укажите корректную цену или оставьте поле пустым.' });
       return;
     }
     setFeedback(null);
@@ -180,10 +194,10 @@ export default function AdminPage({ confirmed, loading }: { confirmed: boolean; 
       },
       {
         onSuccess: () => {
-          setFeedback({ kind: 'success', text: 'Package details saved.' });
+          setFeedback({ kind: 'success', text: 'Данные пакета сохранены.' });
           invalidateAdminData();
         },
-        onError: (error) => setFeedback({ kind: 'error', text: error instanceof Error ? error.message : 'Package details could not be saved.' }),
+        onError: () => setFeedback({ kind: 'error', text: 'Не удалось сохранить данные пакета. Проверьте соединение и повторите попытку.' }),
       },
     );
   };
@@ -194,22 +208,22 @@ export default function AdminPage({ confirmed, loading }: { confirmed: boolean; 
       { id },
       {
         onSuccess: () => {
-          setFeedback({ kind: 'success', text: `Order ${id} marked as paid.` });
+          setFeedback({ kind: 'success', text: `Заказ ${id} отмечен оплаченным.` });
           invalidateAdminData();
         },
-        onError: (error) => setFeedback({ kind: 'error', text: error instanceof Error ? error.message : 'Payment could not be confirmed.' }),
+        onError: () => setFeedback({ kind: 'error', text: 'Не удалось подтвердить оплату. Обновите страницу и попробуйте снова.' }),
       },
     );
   };
 
   if (loading) {
-    return <main className="content"><div className="page-title"><div><span className="eyebrow">Seller desk</span><h1>Shop overview</h1></div></div><div className="admin-metrics">{[0, 1, 2, 3].map((i) => <div className="admin-metric" key={i}><div className="skeleton" style={{ height: 55 }} /></div>)}</div></main>;
+    return <main className="content"><div className="page-title"><div><span className="eyebrow">Панель продавца</span><h1>Обзор магазина</h1></div></div><div className="admin-metrics">{[0, 1, 2, 3].map((i) => <div className="admin-metric" key={i}><div className="skeleton" style={{ height: 55 }} /></div>)}</div></main>;
   }
 
   if (!confirmed) {
     return (
       <main className="content">
-        <div className="notice" role="alert"><ShieldAlert size={18} /><span><strong>Admin access isn’t available.</strong>This route is shown only after the API confirms seller access for this Telegram account.</span></div>
+        <div className="notice" role="alert"><ShieldAlert size={18} /><span><strong>Нет доступа администратора.</strong>Управление магазином доступно только для аккаунта Telegram, назначенного администратором.</span></div>
       </main>
     );
   }
@@ -217,48 +231,48 @@ export default function AdminPage({ confirmed, loading }: { confirmed: boolean; 
   return (
     <main className="content">
       <div className="page-title">
-        <div><span className="eyebrow">Seller desk</span><h1>Shop overview</h1><p>Keep orders moving and the UC shelf up to date.</p></div>
-        <span className="status-pill paid"><ShieldAlert size={13} aria-hidden="true" /> Admin access confirmed</span>
+        <div><span className="eyebrow">Панель продавца</span><h1>Обзор магазина</h1><p>Обрабатывайте заказы и обновляйте каталог UC.</p></div>
+        <span className="status-pill paid"><ShieldAlert size={13} aria-hidden="true" /> Доступ администратора подтверждён</span>
       </div>
       {feedback && (
         <div className={`notice ${feedback.kind}`} role={feedback.kind === 'error' ? 'alert' : 'status'} style={{ marginBottom: 18 }} data-testid={`status-admin-${feedback.kind}`}>
           {feedback.kind === 'success' ? <Check size={16} /> : <ShieldAlert size={16} />}
-          <span><strong>{feedback.kind === 'success' ? 'Done' : 'Could not complete that action'}</strong>{feedback.text}</span>
+          <span><strong>{feedback.kind === 'success' ? 'Готово' : 'Не удалось выполнить действие'}</strong>{feedback.text}</span>
         </div>
       )}
       {summary.isLoading ? (
         <div className="admin-metrics">{[0, 1, 2, 3].map((i) => <div className="admin-metric" key={i}><div className="skeleton" style={{ height: 55 }} /></div>)}</div>
       ) : summary.isError || !summary.data ? (
         <div className="state-card" role="alert">
-          <strong>Sales summary is unavailable.</strong>
-          <button type="button" className="small-button" onClick={() => void summary.refetch()} data-testid="button-retry-summary"><RefreshCw size={14} /> Try again</button>
+          <strong>Сводка продаж недоступна.</strong>
+          <button type="button" className="small-button" onClick={() => void summary.refetch()} data-testid="button-retry-summary"><RefreshCw size={14} /> Повторить</button>
         </div>
       ) : (
         <section className="admin-metrics" aria-label="Sales summary">
-          <article className="admin-metric"><div className="stat-caption"><Clock3 size={12} /> Pending orders</div><div className="stat-value" data-testid="text-admin-pending">{summary.data.pendingOrders.toLocaleString('ru-RU')}</div></article>
-          <article className="admin-metric"><div className="stat-caption"><Check size={12} /> Paid orders</div><div className="stat-value" data-testid="text-admin-paid">{summary.data.paidOrders.toLocaleString('ru-RU')}</div></article>
-          <article className="admin-metric"><div className="stat-caption"><TrendingUp size={12} /> Total revenue</div><div className="stat-value" data-testid="text-admin-revenue">{rubles(summary.data.totalRevenueRub)}</div></article>
-          <article className="admin-metric"><div className="stat-caption"><UsersRound size={12} /> UC sold</div><div className="stat-value" data-testid="text-admin-uc-sold">{summary.data.totalUcSold.toLocaleString('ru-RU')}</div></article>
+          <article className="admin-metric"><div className="stat-caption"><Clock3 size={12} /> Ждут оплаты</div><div className="stat-value" data-testid="text-admin-pending">{summary.data.pendingOrders.toLocaleString('ru-RU')}</div></article>
+          <article className="admin-metric"><div className="stat-caption"><Check size={12} /> Оплачено заказов</div><div className="stat-value" data-testid="text-admin-paid">{summary.data.paidOrders.toLocaleString('ru-RU')}</div></article>
+          <article className="admin-metric"><div className="stat-caption"><TrendingUp size={12} /> Выручка</div><div className="stat-value" data-testid="text-admin-revenue">{rubles(summary.data.totalRevenueRub)}</div></article>
+          <article className="admin-metric"><div className="stat-caption"><UsersRound size={12} /> Продано UC</div><div className="stat-value" data-testid="text-admin-uc-sold">{summary.data.totalUcSold.toLocaleString('ru-RU')}</div></article>
         </section>
       )}
 
       <section className="admin-section">
-        <h2>Orders to confirm</h2>
-        <p className="order-detail" style={{ marginTop: -6, marginBottom: 14 }}>Mark an order paid only after payment is confirmed.</p>
+        <h2>Заказы на подтверждение</h2>
+        <p className="order-detail" style={{ marginTop: -6, marginBottom: 14 }}>Отмечайте заказ оплаченным только после проверки поступления оплаты.</p>
         {ordersQuery.isLoading ? (
           <div className="history-list">{[0, 1].map((i) => <div className="state-card" key={i}><div className="skeleton" style={{ height: 25 }} /></div>)}</div>
         ) : ordersQuery.isError ? (
-          <div className="state-card" role="alert"><strong>Pending orders could not be loaded.</strong><button type="button" className="small-button" onClick={() => void ordersQuery.refetch()} data-testid="button-retry-admin-orders"><RefreshCw size={14} /> Reload</button></div>
+          <div className="state-card" role="alert"><strong>Не удалось загрузить ожидающие заказы.</strong><button type="button" className="small-button" onClick={() => void ordersQuery.refetch()} data-testid="button-retry-admin-orders"><RefreshCw size={14} /> Обновить</button></div>
         ) : (ordersQuery.data ?? []).length === 0 ? (
-          <div className="state-card" data-testid="state-empty-pending"><strong>Nothing waiting for payment.</strong><p>New orders will show up here as they arrive.</p></div>
+          <div className="state-card" data-testid="state-empty-pending"><strong>Нет заказов, ожидающих оплаты.</strong><p>Новые заказы появятся здесь.</p></div>
         ) : (
           ordersQuery.data?.map((order) => (
             <article className="admin-order" key={order.id} data-testid={`admin-order-${order.id}`}>
               <div><div className="order-id">{order.id}</div><div className="order-amount">{order.ucAmount.toLocaleString('ru-RU')} UC · {rubles(order.priceRub)}</div></div>
-              <div><div className="order-amount" style={{ fontSize: 12 }}>{order.displayName}{order.username ? ` · @${order.username}` : ''}</div><div className="order-detail">Player ID {order.playerId}</div></div>
-              <span className="status-pill pending"><Clock3 size={12} /> Pending</span>
+              <div><div className="order-amount" style={{ fontSize: 12 }}>{order.displayName}{order.username ? ` · @${order.username}` : ''}</div><div className="order-detail">Игровой ID {order.playerId}</div></div>
+              <span className="status-pill pending"><Clock3 size={12} /> Ожидает оплаты</span>
               <button type="button" className="small-button" onClick={() => confirmPayment(order.id)} disabled={markPaid.isPending} data-testid={`button-mark-paid-${order.id}`}>
-                <Check size={13} /> {markPaid.isPending ? 'Updating' : 'Mark paid'}
+                <Check size={13} /> {markPaid.isPending ? 'Обновляем' : 'Оплачено'}
               </button>
             </article>
           ))
@@ -266,21 +280,21 @@ export default function AdminPage({ confirmed, loading }: { confirmed: boolean; 
       </section>
 
       <section className="admin-section">
-        <h2>UC packages</h2>
-        <p className="order-detail" style={{ marginTop: -6, marginBottom: 14 }}>Update the price, description, photo URL, or shop visibility.</p>
+        <h2>Пакеты UC</h2>
+        <p className="order-detail" style={{ marginTop: -6, marginBottom: 14 }}>Меняйте цену, описание, ссылку на фото и видимость товара.</p>
         {productsQuery.isLoading ? (
           <div className="history-list">{[0, 1].map((i) => <div className="state-card" key={i}><div className="skeleton" style={{ height: 65 }} /></div>)}</div>
         ) : productsQuery.isError ? (
-          <div className="state-card" role="alert"><strong>Packages could not be loaded.</strong><button type="button" className="small-button" onClick={() => void productsQuery.refetch()} data-testid="button-retry-admin-products"><RefreshCw size={14} /> Try again</button></div>
+          <div className="state-card" role="alert"><strong>Не удалось загрузить пакеты.</strong><button type="button" className="small-button" onClick={() => void productsQuery.refetch()} data-testid="button-retry-admin-products"><RefreshCw size={14} /> Повторить</button></div>
         ) : (productsQuery.data ?? []).length === 0 ? (
-          <div className="state-card"><strong>No packages are available to edit.</strong><p>The full product catalog will appear here when it has been set up.</p></div>
+          <div className="state-card"><strong>Нет пакетов для редактирования.</strong><p>Здесь появится каталог товаров.</p></div>
         ) : (
           productsQuery.data?.map((product) => (
             <ProductEditor key={product.id} product={product} onSave={saveProduct} saving={updateProduct.isPending} />
           ))
         )}
       </section>
-      <footer className="page-footer"><span>Seller workspace · Updates are saved to the shop API.</span><span>Review payment before confirming.</span></footer>
+      <footer className="page-footer"><span>Панель продавца · изменения сохраняются в магазине.</span><span>Проверяйте оплату до подтверждения.</span></footer>
     </main>
   );
 }

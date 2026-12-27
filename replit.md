@@ -35,7 +35,7 @@ Telegram shop for PUBG Mobile UC with a Russian-ruble catalog, customer profiles
 
 - Telegram Web App `initData` is verified server-side with the bot token; admin access is restricted by `TELEGRAM_ADMIN_ID`.
 - Order amounts and UC quantities are snapshotted at creation; only the administrator can atomically change a pending order to paid.
-- The bot uses long polling and requires an always-running VM deployment; the Mini App opens from the published project domain.
+- The bot uses long polling and requires an always-running VM deployment. In development, Replit Preview shows the catalog and simulates orders without saving them; profiles, admin changes, and real orders require Telegram `initData`.
 - Telegram uploaded product photos are stored as Telegram file IDs; the bot can also accept HTTPS image URLs.
 
 ## Product
