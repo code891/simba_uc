@@ -2,5 +2,6 @@
 type ModuleMap = Record<string, () => Promise<Record<string, unknown>>>;
 export const modules: ModuleMap = {
   "./components/mockups/uc-cart-current/Current.tsx": () => import("../components/mockups/uc-cart-current/Current.tsx"),
-  "./components/mockups/uc-cart-redesign/CartFlow.tsx": () => import("../components/mockups/uc-cart-redesign/CartFlow.tsx")
+  "./components/mockups/uc-cart-redesign/CartFlow.tsx": () => import("../components/mockups/uc-cart-redesign/CartFlow.tsx"),
+  "./components/mockups/uc-cart-redesign/DesertSand.tsx": () => import("../components/mockups/uc-cart-redesign/DesertSand.tsx")
 };
