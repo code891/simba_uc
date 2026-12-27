@@ -63,9 +63,11 @@ function getToken(): string | null {
 }
 
 function getMiniAppUrl(): string | null {
-  if (process.env.NODE_ENV !== "production") return null;
-  const domains = process.env.REPLIT_DOMAINS?.split(",").map((part) => part.trim()).filter(Boolean);
-  const domain = domains?.[0];
+  const isProduction = process.env.NODE_ENV === "production";
+  const configuredDomains = isProduction
+    ? process.env.REPLIT_DOMAINS
+    : process.env.REPLIT_DEV_DOMAIN;
+  const domain = configuredDomains?.split(",").map((part) => part.trim()).filter(Boolean)[0];
   return domain ? `https://${domain.replace(/^https?:\/\//, "")}` : null;
 }
 
