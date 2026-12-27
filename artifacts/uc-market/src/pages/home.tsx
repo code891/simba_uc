@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Check, CircleHelp, Copy, Gem, Minus, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { ArrowLeft, ArrowRight, Check, CircleHelp, Copy, Gem, Minus, Plus, RefreshCw, ShieldCheck, ShoppingBag, X } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Form,
@@ -12,6 +13,13 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
+import {
+  Dialog,
+  DialogDescription,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   getGetUcProfileQueryKey,
   getListUcOrdersQueryKey,
@@ -113,6 +121,9 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
     .filter((product) => product.active)
     .sort((a, b) => a.sortOrder - b.sortOrder);
   const [cart, setCart] = useState<Record<string, number>>({});
+  const [cartOpen, setCartOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [checkoutStep, setCheckoutStep] = useState<'player' | 'confirm' | 'success'>('player');
   const form = useForm<PurchaseFormValues>({
     mode: 'onSubmit',
     defaultValues: { playerId: '', idConfirmed: false },
@@ -157,7 +168,10 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
   );
 
   const verifyPlayerId = () => {
-    if (!validPlayerId) return;
+    if (!validPlayerId) {
+      void form.trigger('playerId');
+      return;
+    }
     setLookupResult(null);
     form.setValue('idConfirmed', false);
     setFeedback(null);
@@ -190,6 +204,21 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
     );
   };
 
+  const startCheckout = () => {
+    setCartOpen(false);
+    setCheckoutStep('player');
+    setCheckoutOpen(true);
+    setFeedback(null);
+  };
+
+  const closeCheckout = () => {
+    setCheckoutOpen(false);
+    if (checkoutStep === 'success') {
+      setCheckoutStep('player');
+      setFeedback(null);
+    }
+  };
+
   const submitOrder: SubmitHandler<PurchaseFormValues> = ({ playerId: submittedPlayerId, idConfirmed: confirmed }) => {
     if (cartItems.length === 0 || !readyToOrder || !confirmed || !lookupMatchesCurrentId || !lookupResult) return;
     setFeedback(null);
@@ -198,6 +227,7 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
         kind: 'success',
         text: `Демо-заказ на ${cartUcTotal.toLocaleString('ru-RU')} UC · ${cartPackageCount} ${pluralize(cartPackageCount, 'пакет', 'пакета', 'пакетов')} за ${rubles(cartPriceTotal)} проверен. Он не сохранён и не отправлен менеджеру.`,
       });
+      setCheckoutStep('success');
       return;
     }
     createOrder.mutate(
@@ -218,6 +248,7 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
           setCart({});
           setLookupResult(null);
           form.setValue('idConfirmed', false);
+          setCheckoutStep('success');
           void queryClient.invalidateQueries({ queryKey: getListUcOrdersQueryKey() });
           void queryClient.invalidateQueries({ queryKey: getGetUcProfileQueryKey() });
         },
@@ -240,22 +271,43 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
   };
 
   return (
-    <main className="content">
+    <main className="content catalog-content" data-testid="page-catalog">
       <section className="hero" aria-labelledby="catalog-title">
         <div className="hero-copy">
           <span className="eyebrow">PUBG MOBILE · UC</span>
-          <h1 id="catalog-title">Пополните UC</h1>
-          <p>Добавьте в корзину один или несколько пакетов, укажите игровой ID и оформите заказ у менеджера.</p>
+          <h1 id="catalog-title">Выберите UC</h1>
+          <p>Соберите заказ из нескольких пакетов. Игровой ID понадобится только при оформлении.</p>
         </div>
       </section>
+
+      <div className="catalog-cart-access">
+        <button
+          className="catalog-cart-button"
+          type="button"
+          onClick={() => setCartOpen(true)}
+          disabled={cartItems.length === 0}
+          aria-label={cartItems.length > 0
+            ? `Открыть корзину: ${cartPackageCount} ${pluralize(cartPackageCount, 'пакет', 'пакета', 'пакетов')} на ${rubles(cartPriceTotal)}`
+            : 'Корзина пока пуста'}
+          data-testid="button-open-cart"
+        >
+          <span className="catalog-cart-icon"><ShoppingBag size={17} aria-hidden="true" /></span>
+          <span className="catalog-cart-copy">
+            <span>Корзина</span>
+            <strong>{cartItems.length > 0 ? `${cartPackageCount} ${pluralize(cartPackageCount, 'пакет', 'пакета', 'пакетов')}` : 'Пока пуста'}</strong>
+          </span>
+          {cartItems.length > 0 && <strong className="catalog-cart-total">{rubles(cartPriceTotal)}</strong>}
+          <ArrowRight size={16} aria-hidden="true" />
+        </button>
+      </div>
 
       <div className="section-heading">
         <div>
           <span className="eyebrow">Каталог</span>
-          <h2>Добавьте пакеты UC</h2>
-          <p>В одном заказе можно сочетать разные пакеты и менять их количество.</p>
+          <h2>Пакеты UC</h2>
+          <p>Добавляйте одинаковые или разные пакеты — количество можно изменить в корзине.</p>
         </div>
-        <span className="section-kicker">01 / 03</span>
+        <span className="section-kicker">{products.length} пакетов</span>
       </div>
 
       {productsQuery.isLoading ? (
@@ -264,18 +316,18 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
         </div>
       ) : productsQuery.isError ? (
         <div className="state-card" role="alert">
-            <strong>Не удалось загрузить каталог.</strong>
-            <p>Проверьте соединение и попробуйте ещё раз.</p>
+          <strong>Не удалось загрузить каталог.</strong>
+          <p>Проверьте соединение и попробуйте ещё раз.</p>
           <button type="button" className="small-button" onClick={() => void productsQuery.refetch()} data-testid="button-retry-products">
-              <RefreshCw size={14} /> Повторить
+            <RefreshCw size={14} /> Повторить
           </button>
         </div>
       ) : products.length === 0 ? (
         <div className="state-card" data-testid="state-empty-products">
-            <strong>Пока нет доступных пакетов.</strong>
-            <p>Загляните сюда немного позже.</p>
+          <strong>Пока нет доступных пакетов.</strong>
+          <p>Загляните сюда немного позже.</p>
           <button type="button" className="small-button" onClick={() => void productsQuery.refetch()} data-testid="button-refresh-products">
-              <RefreshCw size={14} /> Обновить каталог
+            <RefreshCw size={14} /> Обновить каталог
           </button>
         </div>
       ) : (
@@ -291,178 +343,317 @@ export default function HomePage({ previewMode = false }: { previewMode?: boolea
         </div>
       )}
 
-      {cartItems.length > 0 && (
-        <section className="cart-panel" aria-label="Корзина" data-testid="section-cart">
-          <div className="cart-heading">
-            <div><span className="eyebrow">Корзина</span><h2>Состав заказа</h2></div>
-            <button type="button" className="small-button" onClick={() => { setCart({}); setFeedback(null); }} data-testid="button-clear-cart">
-              <Trash2 size={13} /> Очистить
-            </button>
-          </div>
-          <div className="cart-lines">
-            {cartItems.map(({ product, quantity }) => (
-              <div className="cart-line" key={product.id} data-testid={`cart-line-${product.id}`}>
-                <div className="cart-line-product">
-                  <strong>{product.ucAmount.toLocaleString('ru-RU')} UC</strong>
-                  <span>{rubles(product.priceRub ?? 0)} за пакет</span>
-                </div>
-                <div className="cart-quantity-control" aria-label={`Количество пакетов ${product.ucAmount} UC`}>
-                  <button
-                    type="button"
-                    className="cart-stepper"
-                    onClick={() => changeCartQuantity(product.id, -1)}
-                    aria-label={`Уменьшить количество пакетов ${product.ucAmount} UC`}
-                    data-testid={`button-decrease-cart-${product.id}`}
-                  >
-                    <Minus size={13} />
-                  </button>
-                  <span data-testid={`text-cart-quantity-${product.id}`}>{quantity}</span>
-                  <button
-                    type="button"
-                    className="cart-stepper"
-                    onClick={() => changeCartQuantity(product.id, 1)}
-                    disabled={quantity >= 99}
-                    aria-label={`Увеличить количество пакетов ${product.ucAmount} UC`}
-                    data-testid={`button-increase-cart-${product.id}`}
-                  >
-                    <Plus size={13} />
-                  </button>
-                </div>
-                <strong className="cart-line-total">{rubles((product.priceRub ?? 0) * quantity)}</strong>
-              </div>
-            ))}
-          </div>
-          <div className="cart-total">
-            <span>{cartUcTotal.toLocaleString('ru-RU')} UC · {cartPackageCount} {pluralize(cartPackageCount, 'пакет', 'пакета', 'пакетов')}</span>
-            <strong>{rubles(cartPriceTotal)}</strong>
-          </div>
-        </section>
-      )}
-
-      <section className="purchase-panel" aria-labelledby="purchase-title">
-        <div className="purchase-intro">
-          <span className="eyebrow">02 / 03 · Данные заказа</span>
-          <h2 id="purchase-title">Укажите игровой ID</h2>
-          <p>Введите ID из профиля PUBG Mobile, проверьте найденный ник и подтвердите, что это ваш аккаунт.</p>
-          <div className="step-row"><span className="step-dot">1</span> Добавьте пакеты в корзину</div>
-          <div className="step-row"><span className="step-dot">2</span> Укажите игровой ID</div>
-          <div className="step-row"><span className="step-dot">3</span> Проверьте ник и подтвердите, что он ваш</div>
-          <div className="step-row"><span className="step-dot">4</span> Перейдите к менеджеру</div>
-        </div>
-        <Form {...form}>
-        <form className="purchase-form" onSubmit={form.handleSubmit(submitOrder)}>
-          <FormField
-            control={form.control}
-            name="playerId"
-            rules={{ validate: (value) => /^\d{6,15}$/.test(value.trim()) || 'Введите игровой ID цифрами: от 6 до 15 цифр.' }}
-            render={({ field }) => (
-              <FormItem className="purchase-player-field space-y-0">
-                <FormLabel className="field-label">Игровой ID PUBG Mobile</FormLabel>
-                <FormControl>
-                  <input
-                    {...field}
-                    className="text-input"
-                    onChange={(event) => {
-                      field.onChange(event);
-                      form.setValue('idConfirmed', false, { shouldDirty: true });
-                      form.clearErrors('idConfirmed');
-                      setLookupResult(null);
-                      setCopied(false);
-                      setFeedback(null);
-                    }}
-                    placeholder="Введите игровой ID"
-                    minLength={6}
-                    maxLength={15}
-                    autoComplete="off"
-                    inputMode="numeric"
-                    data-testid="input-player-id"
-                  />
-                </FormControl>
-                <FormDescription className="field-help">Укажите от 6 до 15 цифр из профиля игры.</FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <div className="player-lookup-actions">
-            <button
-              type="button"
-              className="small-button"
-              onClick={verifyPlayerId}
-              disabled={!validPlayerId || playerLookup.isPending || lookupMatchesCurrentId}
-              data-testid="button-verify-player-id"
-            >
-              {playerLookup.isPending ? 'Проверяем…' : lookupMatchesCurrentId ? 'Ник проверен' : 'Проверить ник'}
-            </button>
-            <p>
-                {previewMode
-                  ? 'В Preview показан пример; реальная проверка Rantey работает при запуске из Telegram.'
-                : 'При проверке игровой ID передаётся сервису Rantey.'}
-            </p>
-          </div>
-          {lookupMatchesCurrentId && lookupResult && (
-            <>
-              <div className="player-lookup-result" role="status" data-testid="status-player-lookup">
-                <span>{previewMode ? 'Пример ника · Preview' : 'Найденный ник в PUBG Mobile'}</span>
-                <strong>{lookupResult.nickname}</strong>
-                <p>Если это не ваш ник, измените ID и проверьте ещё раз.</p>
-              </div>
-              <FormField
-                control={form.control}
-                name="idConfirmed"
-                rules={{ validate: (value) => value || 'Подтвердите, что это ваш игровой аккаунт.' }}
-                render={({ field }) => (
-                  <FormItem className="id-confirmation space-y-0">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={(checked) => field.onChange(checked === true)}
-                        data-testid="checkbox-confirm-player-id"
-                      />
-                    </FormControl>
-                    <div className="id-confirmation-copy">
-                      <FormLabel>Да, это мой ник и мой аккаунт</FormLabel>
-                      <FormDescription>Заказ можно оформить после подтверждения найденного ника.</FormDescription>
-                      <FormMessage />
-                    </div>
-                  </FormItem>
-                )}
-              />
-            </>
-          )}
-          <div className="submit-row">
-            <button type="button" className="small-button" onClick={() => void copyPlayerId()} disabled={!validPlayerId} data-testid="button-copy-player-id">
-              {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Скопировано' : 'Копировать ID'}
-            </button>
-            <div className="form-total">
-              {cartItems.length > 0 ? `${cartItems.length} ${pluralize(cartItems.length, 'товар', 'товара', 'товаров')} · ${cartPackageCount} ${pluralize(cartPackageCount, 'пакет', 'пакета', 'пакетов')} · ${cartUcTotal.toLocaleString('ru-RU')} UC` : 'Сначала добавьте пакет'}
-              <strong>{cartItems.length > 0 ? rubles(cartPriceTotal) : '—'}</strong>
-            </div>
-            <button className="primary-button" type="submit" disabled={!readyToOrder} data-testid="button-place-order">
-              {previewMode ? <>Проверить заказ <ArrowRight size={15} /></> : createOrder.isPending ? 'Подготовка…' : <>Продолжить <ArrowRight size={15} /></>}
-            </button>
-          </div>
-          {feedback && (
-            <div className={`notice ${feedback.kind}`} role={feedback.kind === 'error' ? 'alert' : 'status'} style={{ marginTop: 15 }} data-testid={`status-order-${feedback.kind}`}>
-              {feedback.kind === 'success' ? <Check size={17} aria-hidden="true" /> : <CircleHelp size={17} aria-hidden="true" />}
-              <span>
-                <strong>{feedback.kind === 'success' ? (previewMode ? 'Проверка пройдена' : 'Заказ создан') : 'Не удалось выполнить действие'}</strong>
-                {feedback.text}
-                {feedback.managerLink && (
-                  <a href={feedback.managerLink} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginTop: 9, color: 'inherit', fontWeight: 700 }} data-testid="link-manager-chat">
-                    Написать менеджеру <ArrowRight size={13} />
-                  </a>
-                )}
-              </span>
-            </div>
-          )}
-        </form>
-        </Form>
-      </section>
+      <p className="catalog-trust-note">
+        <ShieldCheck size={14} aria-hidden="true" />
+        Никнейм и игровой ID проверяются перед созданием заказа.
+      </p>
 
       <footer className="page-footer">
         <span>SIMBA UC · магазин UC для PUBG Mobile</span>
-        <span>03 / 03 · История заказов — в профиле</span>
+        <span>История заказов — в профиле</span>
       </footer>
+
+      <Form {...form}>
+        <Dialog open={cartOpen} onOpenChange={setCartOpen}>
+          <DialogPortal>
+            <DialogOverlay className="order-flow-overlay" />
+            <DialogPrimitive.Content className="order-flow-sheet" data-testid="dialog-cart">
+              <div className="order-flow-inner">
+                <div className="order-flow-grabber" aria-hidden="true" />
+                <header className="order-flow-heading">
+                  <div>
+                    <span className="eyebrow">Ваш выбор</span>
+                    <DialogTitle className="order-flow-title">Корзина</DialogTitle>
+                    <DialogDescription className="order-flow-description">Измените количество или вернитесь за другими пакетами.</DialogDescription>
+                  </div>
+                  <DialogPrimitive.Close className="order-flow-close" aria-label="Закрыть корзину" data-testid="button-close-cart">
+                    <X size={17} aria-hidden="true" />
+                  </DialogPrimitive.Close>
+                </header>
+
+                {cartItems.length === 0 ? (
+                  <div className="order-flow-empty" data-testid="state-empty-cart">
+                    <span className="order-flow-empty-icon"><ShoppingBag size={20} aria-hidden="true" /></span>
+                    <strong>Корзина пуста</strong>
+                    <p>Вернитесь в каталог и добавьте нужные пакеты UC.</p>
+                    <button type="button" className="small-button" onClick={() => setCartOpen(false)} data-testid="button-back-to-catalog">
+                      К пакетам UC
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="order-flow-cart-list">
+                      {cartItems.map(({ product, quantity }) => {
+                        const imageUrl = product.imageUrl ?? defaultProductImages[product.ucAmount];
+                        return (
+                          <div className="order-flow-cart-row" key={product.id} data-testid={`cart-line-${product.id}`}>
+                            {imageUrl && (
+                              <img
+                                className="order-flow-cart-image"
+                                src={imageUrl}
+                                alt=""
+                                onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                              />
+                            )}
+                            <div className="order-flow-cart-product">
+                              <strong>{product.ucAmount.toLocaleString('ru-RU')} UC</strong>
+                              <span>{rubles(product.priceRub ?? 0)} за пакет</span>
+                            </div>
+                            <div className="order-flow-cart-controls">
+                              <strong>{rubles((product.priceRub ?? 0) * quantity)}</strong>
+                              <div className="order-flow-stepper" aria-label={`Количество пакетов ${product.ucAmount} UC`}>
+                                <button
+                                  type="button"
+                                  className="order-flow-step-button"
+                                  onClick={() => changeCartQuantity(product.id, -1)}
+                                  aria-label={`Уменьшить количество ${product.ucAmount} UC`}
+                                  data-testid={`button-decrease-cart-${product.id}`}
+                                >
+                                  <Minus size={13} aria-hidden="true" />
+                                </button>
+                                <span data-testid={`text-cart-quantity-${product.id}`}>{quantity}</span>
+                                <button
+                                  type="button"
+                                  className="order-flow-step-button"
+                                  onClick={() => changeCartQuantity(product.id, 1)}
+                                  disabled={quantity >= 99}
+                                  aria-label={`Увеличить количество ${product.ucAmount} UC`}
+                                  data-testid={`button-increase-cart-${product.id}`}
+                                >
+                                  <Plus size={13} aria-hidden="true" />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="order-flow-total">
+                      <span>{cartUcTotal.toLocaleString('ru-RU')} UC · {cartPackageCount} {pluralize(cartPackageCount, 'пакет', 'пакета', 'пакетов')}</span>
+                      <strong>{rubles(cartPriceTotal)}</strong>
+                    </div>
+                    <div className="order-flow-actions">
+                      <button type="button" className="order-flow-secondary" onClick={() => setCartOpen(false)} data-testid="button-add-more-products">
+                        Добавить ещё
+                      </button>
+                      <button type="button" className="primary-button" onClick={startCheckout} data-testid="button-cart-continue">
+                        К проверке ID <ArrowRight size={15} aria-hidden="true" />
+                      </button>
+                    </div>
+                    <p className="order-flow-note">Игровой ID укажете один раз на следующем шаге.</p>
+                  </>
+                )}
+              </div>
+            </DialogPrimitive.Content>
+          </DialogPortal>
+        </Dialog>
+
+        <Dialog
+          open={checkoutOpen}
+          onOpenChange={(open) => {
+            if (open) setCheckoutOpen(true);
+            else if (!createOrder.isPending) closeCheckout();
+          }}
+        >
+          <DialogPortal>
+            <DialogOverlay className="order-flow-overlay" />
+            <DialogPrimitive.Content className="order-flow-sheet checkout-flow-sheet" data-testid="dialog-order-checkout">
+              <div className="order-flow-inner">
+                <div className="order-flow-grabber" aria-hidden="true" />
+
+                {checkoutStep === 'success' ? (
+                  <div className="order-flow-success" data-testid="status-order-success">
+                    <span className="order-flow-success-icon"><Check size={24} aria-hidden="true" /></span>
+                    <span className="eyebrow">{previewMode ? 'Проверка · Preview' : 'Заказ готов'}</span>
+                    <DialogTitle className="order-flow-title">{previewMode ? 'Проверка завершена' : 'Заказ создан'}</DialogTitle>
+                    <DialogDescription className="order-flow-description">{feedback?.text}</DialogDescription>
+                    {feedback?.managerLink && (
+                      <a className="primary-button order-flow-manager-link" href={feedback.managerLink} target="_blank" rel="noreferrer" data-testid="link-manager-chat">
+                        Написать менеджеру <ArrowRight size={15} aria-hidden="true" />
+                      </a>
+                    )}
+                    <p className="order-flow-note">
+                      {previewMode
+                        ? 'Предпросмотр не создаёт заказ и не отправляет данные менеджеру.'
+                        : 'Заказ ожидает оплаты 15 минут. Перейдите к менеджеру, чтобы завершить покупку.'}
+                    </p>
+                    <button type="button" className="order-flow-secondary" onClick={closeCheckout} data-testid="button-close-order-success">
+                      Вернуться в каталог
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <header className="order-flow-heading">
+                      {checkoutStep === 'confirm' && (
+                        <button type="button" className="order-flow-back" onClick={() => setCheckoutStep('player')} aria-label="Вернуться к игровому ID" data-testid="button-edit-player-id">
+                          <ArrowLeft size={16} aria-hidden="true" />
+                        </button>
+                      )}
+                      <div className="order-flow-heading-copy">
+                        <span className="eyebrow">Оформление · шаг {checkoutStep === 'player' ? '1' : '2'} из 2</span>
+                        <DialogTitle className="order-flow-title">{checkoutStep === 'player' ? 'Проверка игрока' : 'Подтвердите аккаунт'}</DialogTitle>
+                        <DialogDescription className="order-flow-description">
+                          {checkoutStep === 'player' ? 'Укажите игровой ID и проверьте найденный ник.' : 'Сверьте никнейм и состав заказа перед созданием.'}
+                        </DialogDescription>
+                      </div>
+                      <DialogPrimitive.Close className="order-flow-close" aria-label="Закрыть оформление" disabled={createOrder.isPending} data-testid="button-close-checkout">
+                        <X size={17} aria-hidden="true" />
+                      </DialogPrimitive.Close>
+                    </header>
+
+                    <div className="order-flow-progress" aria-label={`Шаг ${checkoutStep === 'player' ? '1' : '2'} из 2`}>
+                      <span className="active" />
+                      <span className={checkoutStep === 'confirm' ? 'active' : ''} />
+                    </div>
+
+                    <form className="order-flow-form" onSubmit={form.handleSubmit(submitOrder)}>
+                      {checkoutStep === 'player' ? (
+                        <>
+                          <FormField
+                            control={form.control}
+                            name="playerId"
+                            rules={{ validate: (value) => /^\d{6,15}$/.test(value.trim()) || 'Введите игровой ID: от 6 до 15 цифр.' }}
+                            render={({ field }) => (
+                              <FormItem className="order-flow-player-field space-y-0">
+                                <FormLabel className="order-flow-field-label">Игровой ID PUBG Mobile</FormLabel>
+                                <FormControl>
+                                  <input
+                                    {...field}
+                                    className="order-flow-player-input"
+                                    onChange={(event) => {
+                                      field.onChange(event);
+                                      form.setValue('idConfirmed', false, { shouldDirty: true });
+                                      form.clearErrors('idConfirmed');
+                                      setLookupResult(null);
+                                      setCopied(false);
+                                      setFeedback(null);
+                                    }}
+                                    onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); verifyPlayerId(); } }}
+                                    placeholder="Введите игровой ID"
+                                    minLength={6}
+                                    maxLength={15}
+                                    autoComplete="off"
+                                    inputMode="numeric"
+                                    data-testid="input-player-id"
+                                  />
+                                </FormControl>
+                                <FormDescription className="order-flow-help">Укажите от 6 до 15 цифр из профиля игры.</FormDescription>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          <div className="order-flow-verify-row">
+                            <button
+                              type="button"
+                              className="small-button"
+                              onClick={verifyPlayerId}
+                              disabled={!validPlayerId || playerLookup.isPending || lookupMatchesCurrentId}
+                              data-testid="button-verify-player-id"
+                            >
+                              {playerLookup.isPending ? 'Проверяем…' : lookupMatchesCurrentId ? 'Ник проверен' : 'Проверить ник'}
+                            </button>
+                            <p>{previewMode ? 'В Preview показан пример; реальная проверка работает из Telegram.' : 'ID проверяется через сервис Rantey.'}</p>
+                          </div>
+
+                          {lookupMatchesCurrentId && lookupResult && (
+                            <div className="order-flow-verified" role="status" data-testid="status-player-lookup">
+                              <span className="order-flow-verified-icon"><Check size={16} aria-hidden="true" /></span>
+                              <span>
+                                <small>{previewMode ? 'Пример ника · Preview' : 'Найденный ник в PUBG Mobile'}</small>
+                                <strong>{lookupResult.nickname}</strong>
+                              </span>
+                            </div>
+                          )}
+
+                          {feedback?.kind === 'error' && (
+                            <div className="notice error order-flow-feedback" role="alert" data-testid="status-order-error">
+                              <CircleHelp size={17} aria-hidden="true" />
+                              <span><strong>Не удалось выполнить проверку</strong>{feedback.text}</span>
+                            </div>
+                          )}
+
+                          <div className="order-flow-actions">
+                            <button type="button" className="order-flow-secondary" onClick={() => void copyPlayerId()} disabled={!validPlayerId} data-testid="button-copy-player-id">
+                              {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                              {copied ? 'Скопировано' : 'Копировать ID'}
+                            </button>
+                            <button
+                              type="button"
+                              className="primary-button"
+                              onClick={() => setCheckoutStep('confirm')}
+                              disabled={!lookupMatchesCurrentId || playerLookup.isPending}
+                              data-testid="button-player-continue"
+                            >
+                              Проверить заказ <ArrowRight size={15} aria-hidden="true" />
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          {lookupResult && (
+                            <div className="order-flow-verified" role="status" data-testid="status-confirmed-player">
+                              <span className="order-flow-verified-icon"><Check size={16} aria-hidden="true" /></span>
+                              <span>
+                                <small>Игровой ID · {lookupResult.playerId}</small>
+                                <strong>{lookupResult.nickname}</strong>
+                              </span>
+                            </div>
+                          )}
+
+                          <FormField
+                            control={form.control}
+                            name="idConfirmed"
+                            rules={{ validate: (value) => value || 'Подтвердите, что это ваш игровой аккаунт.' }}
+                            render={({ field }) => (
+                              <FormItem className="order-flow-confirm space-y-0">
+                                <FormControl>
+                                  <Checkbox
+                                    checked={field.value}
+                                    onCheckedChange={(checked) => field.onChange(checked === true)}
+                                    data-testid="checkbox-confirm-player-id"
+                                  />
+                                </FormControl>
+                                <div className="order-flow-confirm-copy">
+                                  <FormLabel>Да, это мой ник и мой аккаунт</FormLabel>
+                                  <FormDescription>UC будет зачислено на указанный игровой ID.</FormDescription>
+                                  <FormMessage />
+                                </div>
+                              </FormItem>
+                            )}
+                          />
+
+                          <div className="order-flow-total order-flow-confirm-total">
+                            <span>{cartUcTotal.toLocaleString('ru-RU')} UC · {cartPackageCount} {pluralize(cartPackageCount, 'пакет', 'пакета', 'пакетов')}</span>
+                            <strong>{rubles(cartPriceTotal)}</strong>
+                          </div>
+
+                          {feedback?.kind === 'error' && (
+                            <div className="notice error order-flow-feedback" role="alert" data-testid="status-order-error">
+                              <CircleHelp size={17} aria-hidden="true" />
+                              <span><strong>Не удалось создать заказ</strong>{feedback.text}</span>
+                            </div>
+                          )}
+
+                          <div className="order-flow-actions">
+                            <button type="button" className="order-flow-secondary" onClick={() => setCheckoutStep('player')} data-testid="button-edit-id">
+                              Изменить ID
+                            </button>
+                            <button className="primary-button" type="submit" disabled={!readyToOrder} data-testid="button-place-order">
+                              {createOrder.isPending ? 'Создаём заказ…' : <>Создать заказ <ArrowRight size={15} aria-hidden="true" /></>}
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </form>
+                  </>
+                )}
+              </div>
+            </DialogPrimitive.Content>
+          </DialogPortal>
+        </Dialog>
+      </Form>
     </main>
   );
 }
