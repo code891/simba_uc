@@ -22,7 +22,6 @@ timeoutMs = 20000
 [userenv]
 
 [userenv.shared]
-TELEGRAM_ADMIN_ID = "836620043"
 
 [nix]
 channel = "stable-25_05"
