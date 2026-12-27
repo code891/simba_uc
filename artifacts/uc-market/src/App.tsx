@@ -14,6 +14,7 @@ import {
 import HomePage from '@/pages/home';
 import ProfilePage from '@/pages/profile';
 import AdminPage from '@/pages/admin';
+import { SplashScreen } from '@/components/splash-screen';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -147,6 +148,7 @@ function StoreShell({ previewMode }: { previewMode: boolean }) {
 
 function App() {
   const [hasInitData, setHasInitData] = useState(() => Boolean(readTelegramInitData()));
+  const [splashState, setSplashState] = useState<'loading' | 'leaving' | 'hidden'>('loading');
 
   useEffect(() => {
     const syncTelegram = () => setHasInitData(Boolean(readTelegramInitData()));
@@ -155,11 +157,21 @@ function App() {
     return () => window.clearTimeout(timer);
   }, []);
 
+  useEffect(() => {
+    const fadeTimer = window.setTimeout(() => setSplashState('leaving'), 2700);
+    const hideTimer = window.setTimeout(() => setSplashState('hidden'), 3000);
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(hideTimer);
+    };
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
           {hasInitData ? <StoreShell previewMode={false} /> : import.meta.env.DEV ? <StoreShell previewMode /> : <LaunchRequirement />}
+          {splashState !== 'hidden' && <SplashScreen leaving={splashState === 'leaving'} />}
         </WouterRouter>
         <Toaster />
       </TooltipProvider>

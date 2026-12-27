@@ -189,6 +189,61 @@
 .section-heading h2 { font:600 26px/1.1 var(--app-font-serif); letter-spacing:-.03em; margin:0; }
 .section-heading p { margin:7px 0 0; color:hsl(var(--muted-foreground)); font-size:12px; }
 .section-kicker { color:hsl(var(--muted-foreground)); font:11px var(--app-font-mono); }
+.splash-overlay {
+  position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:22px;
+  background:
+    radial-gradient(circle at 50% 38%,hsl(15 86% 86% / .86),transparent 38%),
+    radial-gradient(ellipse at 90% 8%,hsl(350 68% 87% / .8),transparent 42%),
+    hsl(24 74% 96%);
+  opacity:1;transition:opacity .3s ease;
+}
+.splash-overlay.is-leaving { opacity:0;pointer-events:none; }
+.splash-card {
+  width:min(100%,390px);padding:35px 27px 27px;text-align:center;border:1px solid hsl(0 100% 100% / .8);
+  border-radius:32px;background:linear-gradient(145deg,hsl(0 100% 100% / .82),hsl(350 87% 95% / .76));
+  box-shadow:0 28px 85px hsl(350 42% 48% / .17),inset 0 1px 0 hsl(0 100% 100% / .95);
+  backdrop-filter:blur(18px);
+}
+.splash-stage { position:relative;width:218px;height:218px;margin:0 auto 24px;display:grid;place-items:center; }
+.splash-stage::before,.splash-stage::after {
+  content:"";position:absolute;border:1px solid hsl(350 58% 70% / .35);border-radius:50%;inset:11px;
+}
+.splash-stage::after { inset:25px;border-style:dashed;border-color:hsl(30 74% 63% / .34);animation:splash-ring-spin 18s linear infinite reverse; }
+.splash-orbit { position:absolute;inset:0;border-radius:50%;animation:splash-ring-spin 12s linear infinite; }
+.splash-coin {
+  position:absolute;width:37px;height:37px;display:grid;place-items:center;border-radius:50%;
+  border:2px solid hsl(38 67% 63%);background:linear-gradient(145deg,#fff2bd 0%,#f4c86b 50%,#d9993c 100%);
+  color:#80502c;font-size:10px;font-weight:900;letter-spacing:-.05em;
+  box-shadow:0 5px 13px hsl(25 60% 44% / .24),inset 0 0 0 3px hsl(0 100% 100% / .34);
+  animation:splash-coin-bob 1.8s ease-in-out infinite;
+}
+.splash-coin:nth-child(1) { top:1%;left:50%;margin-left:-18px; }
+.splash-coin:nth-child(2) { top:19%;right:1%;animation-delay:-.25s; }
+.splash-coin:nth-child(3) { right:1%;bottom:17%;animation-delay:-.5s; }
+.splash-coin:nth-child(4) { bottom:1%;left:50%;margin-left:-18px;animation-delay:-.75s; }
+.splash-coin:nth-child(5) { bottom:17%;left:1%;animation-delay:-1s; }
+.splash-coin:nth-child(6) { top:19%;left:1%;animation-delay:-1.25s; }
+.splash-logo {
+  position:relative;z-index:1;width:132px;height:132px;padding:7px;border:1px solid hsl(0 100% 100% / .95);
+  border-radius:38px;background:white;box-shadow:0 13px 35px hsl(350 48% 48% / .2);
+  animation:splash-logo-float 2.1s ease-in-out infinite;
+}
+.splash-logo img { width:100%;height:100%;object-fit:cover;border-radius:31px; }
+.splash-eyebrow { color:hsl(350 56% 47%);font-size:9px;font-weight:800;letter-spacing:.2em; }
+.splash-card h1 { margin:10px 0 8px;color:hsl(14 31% 22%);font:600 clamp(25px,7vw,31px)/1.14 var(--app-font-serif);letter-spacing:-.04em; }
+.splash-card p { max-width:280px;margin:0 auto;color:hsl(14 17% 46%);font-size:12px;line-height:1.65; }
+.splash-progress { width:min(100%,225px);height:5px;margin:25px auto 11px;overflow:hidden;border-radius:99px;background:hsl(350 32% 86%); }
+.splash-progress span { display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,hsl(350 62% 55%),hsl(25 82% 67%));animation:splash-progress-fill 2.7s cubic-bezier(.22,.72,.3,1) forwards; }
+.splash-caption { color:hsl(14 17% 53%);font-size:9px;letter-spacing:.04em; }
+@keyframes splash-ring-spin { to { transform:rotate(360deg); } }
+@keyframes splash-coin-bob { 0%,100% { transform:translateY(0) rotate(-8deg); } 50% { transform:translateY(-5px) rotate(8deg); } }
+@keyframes splash-logo-float { 0%,100% { transform:translateY(0) rotate(-1deg); } 50% { transform:translateY(-5px) rotate(1deg); } }
+@keyframes splash-progress-fill { to { width:100%; } }
+@media (prefers-reduced-motion:reduce) {
+  .splash-stage::after,.splash-orbit,.splash-coin,.splash-logo,.splash-progress span { animation:none; }
+  .splash-progress span { width:100%; }
+}
+
 .product-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
 .product-card { background:hsl(var(--card)); border:1px solid hsl(var(--card-border)); border-radius:23px; padding:18px; position:relative; overflow:hidden; box-shadow:var(--shadow-xs); transition:transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
 .product-card:hover { transform:translateY(-3px); box-shadow:var(--shadow); border-color:hsl(var(--primary) / .3); }
