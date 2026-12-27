@@ -8,8 +8,11 @@ Telegram shop SIMBA UC for PUBG Mobile with a Russian-ruble catalog, customer pr
 - `pnpm --filter @workspace/uc-market run dev` — run the Telegram Mini App frontend
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
+- `pnpm run build:railway` — production web and API build for Railway
+- `pnpm run migrate:railway` — apply the built production database migrations
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
+- `pnpm --filter @workspace/db run push` — push DB schema changes to the development database only
+- Railway production setup and operations are documented in `RAILWAY.md`; keep its PostgreSQL database separate from Replit development.
 - Required secret: `TELEGRAM_BOT_TOKEN`
 - PUBG Mobile nickname lookup uses the `RANTEY_API_KEY` secret (or the existing `Rantey_check` secret name).
 - Required environment variable: `TELEGRAM_ADMIN_ID`
@@ -22,7 +25,7 @@ Telegram shop SIMBA UC for PUBG Mobile with a Russian-ruble catalog, customer pr
 - DB: PostgreSQL + Drizzle ORM
 - Validation: Zod (`zod/v4`), `drizzle-zod`
 - API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- Build: Vite frontend and esbuild ESM API bundle
 
 ## Where things live
 
@@ -36,9 +39,9 @@ Telegram shop SIMBA UC for PUBG Mobile with a Russian-ruble catalog, customer pr
 
 - Telegram Web App `initData` is verified server-side with the bot token; admin access is restricted by `TELEGRAM_ADMIN_ID`.
 - Order amounts and UC quantities are snapshotted at creation; only the administrator can atomically mark a pending order paid or cancel it.
-- Pending orders expire 15 minutes after creation. A database-backed status transition prevents late payment confirmation; the running VM worker catches up after restarts.
+- Pending orders expire 15 minutes after creation. A database-backed status transition prevents late payment confirmation; the always-on worker catches up after restarts.
 - The bot exposes `/start` and the Telegram chat-menu launcher; catalog, profile, product editing, and order management live in the Mini App. Bot messages do not contain commerce or admin buttons.
-- The bot uses long polling and requires an always-running VM deployment. In development, Replit Preview shows the catalog and simulates orders without saving them; profiles, admin changes, and real orders require Telegram `initData`.
+- The bot uses long polling and requires one always-on production replica. Replit remains development; Railway production must use its own PostgreSQL database. If both environments share one bot token, disable polling on the Replit API service with `TELEGRAM_POLLING_ENABLED=false`.
 - Telegram uploaded product photos are stored as Telegram file IDs; the bot can also accept HTTPS image URLs.
 
 ## Product

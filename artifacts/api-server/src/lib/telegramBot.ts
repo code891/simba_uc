@@ -23,27 +23,41 @@ type RemoveKeyboard = { remove_keyboard: true };
 
 let running = false;
 let updateOffset = 0;
+let pollingAbortController: AbortController | undefined;
+let pollingTask: Promise<void> | undefined;
 
 function getToken(): string | null {
   return process.env.TELEGRAM_BOT_TOKEN || null;
 }
 
-function getMiniAppUrl(): string | null {
-  const configuredDomains =
+export function getMiniAppUrl(): string | null {
+  const configuredAddress =
     process.env.NODE_ENV === "production"
-      ? process.env.REPLIT_DOMAINS
+      ? process.env.APP_URL ?? process.env.REPLIT_DOMAINS
       : process.env.REPLIT_DEV_DOMAIN;
-  const domain = configuredDomains?.split(",").map((part) => part.trim()).filter(Boolean)[0];
-  return domain ? `https://${domain.replace(/^https?:\/\//, "")}` : null;
+  const candidate = configuredAddress?.split(",").map((part) => part.trim()).find(Boolean);
+  if (!candidate) return null;
+
+  try {
+    const url = new URL(candidate.startsWith("http") ? candidate : `https://${candidate}`);
+    return url.protocol === "https:" ? url.origin : null;
+  } catch {
+    return null;
+  }
 }
 
-async function telegramApi<T>(method: string, payload: Record<string, unknown>): Promise<T> {
+async function telegramApi<T>(
+  method: string,
+  payload: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<T> {
   const token = getToken();
   if (!token) throw new Error("Telegram bot token is not configured");
   const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(payload),
+    signal,
   });
   const result = (await response.json()) as { ok: boolean; result?: T };
   if (!response.ok || !result.ok || result.result === undefined) {
@@ -178,9 +192,20 @@ async function setupBot(): Promise<void> {
 }
 
 export function startTelegramBot(): void {
+  if (process.env.TELEGRAM_POLLING_ENABLED?.toLowerCase() === "false") {
+    logger.info("Telegram polling is disabled by configuration");
+    return;
+  }
   if (running || !getToken()) return;
   running = true;
-  void runPolling();
+  pollingTask = runPolling();
+}
+
+export async function stopTelegramBot(): Promise<void> {
+  running = false;
+  pollingAbortController?.abort();
+  await pollingTask;
+  pollingTask = undefined;
 }
 
 async function runPolling(): Promise<void> {
@@ -205,12 +230,14 @@ async function runPolling(): Promise<void> {
   }
 
   while (running) {
+    const controller = new AbortController();
+    pollingAbortController = controller;
     try {
       const updates = await telegramApi<TelegramUpdate[]>("getUpdates", {
         offset: updateOffset,
         timeout: 25,
         allowed_updates: ["message", "callback_query"],
-      });
+      }, controller.signal);
       for (const update of updates) {
         updateOffset = Math.max(updateOffset, update.update_id + 1);
         try {
@@ -223,11 +250,15 @@ async function runPolling(): Promise<void> {
         }
       }
     } catch (error) {
+      if (!running && controller.signal.aborted) break;
       logger.error(
         { error: error instanceof Error ? error.message : String(error) },
         "Telegram polling failed; retrying",
       );
       await new Promise((resolve) => setTimeout(resolve, 3000));
+    } finally {
+      if (pollingAbortController === controller) pollingAbortController = undefined;
     }
   }
+  running = false;
 }
