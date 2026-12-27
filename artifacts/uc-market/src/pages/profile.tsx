@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react';
-import { Award, CalendarDays, CircleUserRound, Clock3, RefreshCw, Search, ShieldCheck, CircleX } from 'lucide-react';
+import { Award, CalendarDays, ChevronDown, CircleUserRound, Clock3, RefreshCw, Search, ShieldCheck, CircleX, SlidersHorizontal } from 'lucide-react';
 import {
   getGetUcProfileQueryKey,
   getListUcOrdersQueryKey,
@@ -10,7 +10,7 @@ import {
 import { useNow } from '@/hooks/use-now';
 import { formatPaymentCountdown } from '@/lib/order-payment';
 import { OrderDetailsDialog } from '@/components/profile/order-details-dialog';
-import { getUcLevelProgress, MAX_UC_LEVEL, ucThresholdForLevel } from '@/lib/uc-levels';
+import { getUcLevelProgress, MAX_UC_LEVEL } from '@/lib/uc-levels';
 
 const rubles = (value: number) =>
   new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(value) + ' ₽';
@@ -150,6 +150,7 @@ export default function ProfilePage({ previewMode = false }: { previewMode?: boo
     );
   });
   const hasActiveFilters = Boolean(searchText || dateFrom || dateTo || statusFilter !== 'all');
+  const hasAdvancedFilters = Boolean(dateFrom || dateTo || statusFilter !== 'all');
   const clearFilters = () => {
     setSearchText('');
     setDateFrom('');
@@ -178,20 +179,11 @@ export default function ProfilePage({ previewMode = false }: { previewMode?: boo
         <CircleUserRound size={21} style={{ marginLeft: 'auto', color: 'hsl(var(--primary))' }} aria-hidden="true" />
       </section>
       <section className="level-card" style={levelStyle} aria-label={`Уровень ${level.level} из ${MAX_UC_LEVEL}`} data-testid="card-uc-level">
-        <div className="level-medal" aria-hidden="true">
-          <Award size={22} />
-          <span>УРОВЕНЬ</span>
-          <strong>{level.level}</strong>
-        </div>
         <div className="level-progress-content">
           <div className="level-progress-heading">
-            <div>
-              <span className="eyebrow">Прогресс покупок</span>
-              <h2>Уровень {level.level} <span>из {MAX_UC_LEVEL}</span></h2>
-            </div>
-            <span className="level-total-uc">{profile.totalUc.toLocaleString('ru-RU')} UC</span>
+            <h2><Award size={17} aria-hidden="true" /> Уровень {level.level} <span>/ {MAX_UC_LEVEL}</span></h2>
+            <span className="level-bonus-note">Без бонусов · ваш прогресс</span>
           </div>
-          <p>Уровни растут за оплаченные UC и не дают бонусов — это только ваш прогресс.</p>
           <div
             className="level-progress-track"
             role="progressbar"
@@ -208,13 +200,13 @@ export default function ProfilePage({ previewMode = false }: { previewMode?: boo
                 ? 'Максимальный уровень достигнут'
                 : `До уровня ${level.level + 1} ещё ${Math.max(0, level.nextThreshold - profile.totalUc).toLocaleString('ru-RU')} UC`}
             </span>
-            <span>{profile.totalUc.toLocaleString('ru-RU')} / {level.nextThreshold?.toLocaleString('ru-RU') ?? ucThresholdForLevel(MAX_UC_LEVEL).toLocaleString('ru-RU')} UC</span>
+            <span>{Math.round(level.progress * 100)}%</span>
           </div>
         </div>
       </section>
       <section className="stat-grid" aria-label="Итоги покупок">
         <article className="stat-card">
-          <div className="stat-caption">Оплачено UC</div>
+          <div className="stat-caption">UC куплено</div>
           <div className="stat-value" data-testid="text-total-uc">{profile.totalUc.toLocaleString('ru-RU')}</div>
         </article>
         <article className="stat-card">
@@ -230,7 +222,7 @@ export default function ProfilePage({ previewMode = false }: { previewMode?: boo
         <div><span className="eyebrow">История покупок</span><h2>Заказы</h2><p>Ищите покупки, выбирайте даты и открывайте подробности заказа.</p></div>
         <span className="section-kicker">{filteredOrders.length} / {orders.length}</span>
       </div>
-      <div className="history-filters" aria-label="Поиск и фильтры покупок">
+      <div className="history-filter-toolbar">
         <label className="history-search">
           <Search size={15} aria-hidden="true" />
           <input
@@ -242,49 +234,59 @@ export default function ProfilePage({ previewMode = false }: { previewMode?: boo
             data-testid="input-search-orders"
           />
         </label>
-        <label className="history-date-filter">
-          <span><CalendarDays size={13} aria-hidden="true" /> С даты</span>
-          <input
-            type="date"
-            value={dateFrom}
-            max={dateTo || undefined}
-            onChange={(event) => setDateFrom(event.target.value)}
-            aria-label="Покупки начиная с даты"
-            data-testid="input-orders-date-from"
-          />
-        </label>
-        <label className="history-date-filter">
-          <span><CalendarDays size={13} aria-hidden="true" /> По дату</span>
-          <input
-            type="date"
-            value={dateTo}
-            min={dateFrom || undefined}
-            onChange={(event) => setDateTo(event.target.value)}
-            aria-label="Покупки по дату включительно"
-            data-testid="input-orders-date-to"
-          />
-        </label>
-        <select
-          className="history-status-filter"
-          value={statusFilter}
-          onChange={(event) => setStatusFilter(event.target.value as 'all' | UcOrder['status'])}
-          aria-label="Фильтр по статусу заказа"
-          data-testid="select-orders-status"
-        >
-          <option value="all">Все статусы</option>
-          <option value="pending">Ожидают оплаты</option>
-          <option value="paid">Оплачены</option>
-          <option value="cancelled">Отменены</option>
-        </select>
-        <button
-          type="button"
-          className="small-button history-reset"
-          onClick={clearFilters}
-          disabled={!hasActiveFilters}
-          data-testid="button-reset-order-filters"
-        >
-          <RefreshCw size={13} aria-hidden="true" /> Сбросить
-        </button>
+        <details className="history-filter-disclosure" data-testid="disclosure-order-filters">
+          <summary data-testid="summary-order-filters">
+            <SlidersHorizontal size={14} aria-hidden="true" />
+            <span>Фильтры</span>
+            {hasAdvancedFilters && <span className="filter-active-mark">Активны</span>}
+            <ChevronDown className="filter-chevron" size={14} aria-hidden="true" />
+          </summary>
+          <div className="history-filters" aria-label="Фильтры покупок">
+            <label className="history-date-filter">
+              <span><CalendarDays size={13} aria-hidden="true" /> С даты</span>
+              <input
+                type="date"
+                value={dateFrom}
+                max={dateTo || undefined}
+                onChange={(event) => setDateFrom(event.target.value)}
+                aria-label="Покупки начиная с даты"
+                data-testid="input-orders-date-from"
+              />
+            </label>
+            <label className="history-date-filter">
+              <span><CalendarDays size={13} aria-hidden="true" /> По дату</span>
+              <input
+                type="date"
+                value={dateTo}
+                min={dateFrom || undefined}
+                onChange={(event) => setDateTo(event.target.value)}
+                aria-label="Покупки по дату включительно"
+                data-testid="input-orders-date-to"
+              />
+            </label>
+            <select
+              className="history-status-filter"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value as 'all' | UcOrder['status'])}
+              aria-label="Фильтр по статусу заказа"
+              data-testid="select-orders-status"
+            >
+              <option value="all">Все статусы</option>
+              <option value="pending">Ожидают оплаты</option>
+              <option value="paid">Оплачены</option>
+              <option value="cancelled">Отменены</option>
+            </select>
+            <button
+              type="button"
+              className="small-button history-reset"
+              onClick={clearFilters}
+              disabled={!hasActiveFilters}
+              data-testid="button-reset-order-filters"
+            >
+              <RefreshCw size={13} aria-hidden="true" /> Сбросить
+            </button>
+          </div>
+        </details>
       </div>
       {ordersQuery.isLoading ? (
         <div className="history-list" aria-label="Загрузка заказов">
