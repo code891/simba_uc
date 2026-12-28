@@ -56,7 +56,7 @@ Telegram shop SIMBA UC for PUBG Mobile with a Russian-ruble catalog, customer pr
 ## User preferences
 
 - The Mini App should use a mature red, burgundy, and black palette with subtle animation and Russian-ruble pricing; avoid a cartoonish look. Product photos may be updated separately when the user provides them.
-- On each Mini App launch, show a 3-second SIMBA UC splash with the shop logo, orbiting UC coins, and a loading message; keep page navigation instant.
+- On each Mini App launch, show a 3-second SIMBA UC splash with the shop logo, a few realistic UC coin images around it, and a loading message; do not use flat text-in-circle badges. Keep page navigation instant.
 - Keep the customer profile compact: show one level-progress card, purchase totals in one row, keep order search visible, and collapse advanced date/status filters.
 
 ## Gotchas

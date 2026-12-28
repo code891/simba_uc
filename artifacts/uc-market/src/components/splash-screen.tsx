@@ -14,8 +14,10 @@ export function SplashScreen({ leaving }: SplashScreenProps) {
       <div className="splash-card">
         <div className="splash-stage" aria-hidden="true">
           <div className="splash-orbit">
-            {Array.from({ length: 6 }, (_, index) => (
-              <span className="splash-coin" key={index}>UC</span>
+            {Array.from({ length: 4 }, (_, index) => (
+              <span className="splash-coin" key={index}>
+                <img src={`${import.meta.env.BASE_URL}images/splash-uc-coin.webp`} alt="" />
+              </span>
             ))}
           </div>
           <div className="splash-logo">
