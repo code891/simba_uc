@@ -9,6 +9,10 @@ export type TelegramUser = {
   photoUrl?: string;
 };
 
+export function parseTelegramAdminIds(value: string | undefined): string[] {
+  return [...new Set((value ?? "").split(",").map((id) => id.trim()).filter(Boolean))];
+}
+
 declare global {
   namespace Express {
     interface Request {
@@ -114,8 +118,8 @@ export function requireTelegramAdmin(
   next: NextFunction,
 ): void {
   const user = req.telegramUser;
-  const adminId = process.env.TELEGRAM_ADMIN_ID;
-  if (!user || !adminId || user.id !== adminId) {
+  const adminIds = parseTelegramAdminIds(process.env.TELEGRAM_ADMIN_ID);
+  if (!user || !adminIds.includes(user.id)) {
     res.status(403).json({ error: "Administrator access is required" });
     return;
   }

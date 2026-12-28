@@ -1,6 +1,7 @@
 import { logger } from "./logger";
 import type { UcOrder } from "@workspace/db";
 import { getOrderItems } from "./ucStore";
+import { parseTelegramAdminIds } from "./telegramAuth";
 
 type TelegramMessage = {
   message_id: number;
@@ -111,19 +112,21 @@ async function notifyBuyer(order: UcOrder, text: string, logMessage: string): Pr
 }
 
 export async function notifyAdminOrder(order: UcOrder): Promise<void> {
-  const adminId = process.env.TELEGRAM_ADMIN_ID;
-  if (!adminId || !getToken()) return;
-  try {
-    await sendText(
-      adminId,
-      `Новый заказ\n${orderText(order)}\n\nСрок оплаты — 15 минут. Отметить оплату или отменить заказ можно в админ-панели SIMBA UC.`,
-    );
-  } catch (error) {
-    logger.warn(
-      { error: error instanceof Error ? error.message : String(error), orderId: order.id },
-      "Could not send new order notification to admin; the order remains available in the Mini App",
-    );
-  }
+  const adminIds = parseTelegramAdminIds(process.env.TELEGRAM_ADMIN_ID);
+  if (adminIds.length === 0 || !getToken()) return;
+  const text = `Новый заказ\n${orderText(order)}\n\nСрок оплаты — 15 минут. Отметить оплату или отменить заказ можно в админ-панели SIMBA UC.`;
+  await Promise.all(
+    adminIds.map(async (adminId) => {
+      try {
+        await sendText(adminId, text);
+      } catch (error) {
+        logger.warn(
+          { error: error instanceof Error ? error.message : String(error), orderId: order.id },
+          "Could not send new order notification to admin; the order remains available in the Mini App",
+        );
+      }
+    }),
+  );
 }
 
 export async function notifyPaidOrder(order: UcOrder): Promise<void> {

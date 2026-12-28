@@ -12,13 +12,14 @@ The Railway service runs the storefront, API, Telegram bot, and order-expiry wor
    | Variable | Purpose |
    | --- | --- |
    | `TELEGRAM_BOT_TOKEN` | Telegram bot authentication and Web App `initData` verification |
-   | `TELEGRAM_ADMIN_ID` | Telegram account allowed to use the admin panel |
+   | `TELEGRAM_ADMIN_ID` | Telegram numeric account IDs allowed to use the admin panel; separate multiple IDs with commas |
    | `RANTEY_API_KEY` | PUBG Mobile nickname lookup; `Rantey_check` is also accepted |
    | `SESSION_SECRET` | Signs short-lived PUBG player-verification tokens |
    | `APP_URL` | Public HTTPS Railway domain used for the Telegram Mini App button |
    | `TELEGRAM_POLLING_ENABLED` | Set to `true` on Railway so this service receives bot updates |
 
    Store secret values in Railway Variables, not in the repository or this file. `NODE_ENV=production` and `PORT` are supplied by the container and Railway configuration.
+    For example, enter `123456789,987654321` to allow two administrators. Spaces around commas are also accepted. Redeploy the service after changing this variable.
 5. Set the service's **Pre-deploy Command** to:
 
    ```sh
